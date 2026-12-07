@@ -17,7 +17,7 @@ local config = {
     { key = "o", desc = "Recent Files",   action = "<cmd>FzfLua oldfiles<CR>" },
     { key = "d", desc = "Dotfiles",       action = "<cmd>FzfLua files cwd=$HOME/.config<CR>" },
     { key = "g", desc = "Live Grep",      action = "<cmd>FzfLua live_grep<CR>" },
-    { key = "p", desc = "Project",        action = "<cmd>lua require('SciVim.extras.cdfzf').CdFzf()<CR>" },
+    { key = "p", desc = "Project",        action = "<cmd>lua require('SciVim.extras.cdfzf').CdFzf() && restart! <CR>" },
     { key = "c", desc = "Root Dir",       action = "<Cmd> lua vim.cmd('cd' .. vim.fn.fnamemodify(vim.env.MYVIMRC,':p:h')) <CR>" },
     { key = "n", desc = "New File",       action = "<cmd>enew<CR>" },
     { key = "l", desc = "Update Plugins", action = "<cmd>Lazy<CR>" },

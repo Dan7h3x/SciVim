@@ -25,7 +25,7 @@ return {
       bullets = { "◉", "○", "✸", "✿" }, -- or false
       checkboxes = { " ", "◐", "✓" }, -- or false
       hide_emphasis_markers = false,
-      indent_mode = false, -- org-indent-mode
+      indent_mode = true, -- org-indent-mode
       todo_keyword_faces = { WAITING = ":foreground #e0af68 :weight bold" },
     },
 

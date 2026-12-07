@@ -104,10 +104,21 @@ map("n", "<leader>Bf", function()
 end, { desc = "Filetype Checker" })
 
 map("n", "<leader>ss", ":%s/\\<<C-r><C-w>\\>/<C-r><C-w>/gI<Left><Left><Left>", { desc = "Replace word under cursor" })
-map({ "n" }, "<F5>", "<Cmd>LspTexlabBuild<CR>", { silent = true, desc = "Restart Neovim" })
+
+local function exec(cmd, with_line)
+  local uri = vim.uri_from_bufnr(0)
+  local args = { uri }
+  if with_line then table.insert(args, vim.api.nvim_win_get_cursor(0)[1] - 1) end
+  vim.lsp.buf_request(0, "workspace/executeCommand", { command = cmd, arguments = args }, function(err)
+    if err then vim.notify("vitex: " .. err.message, vim.log.levels.ERROR) end
+  end)
+end
+
+map({ "n" }, "<F5>", function()
+  exec("vitex.build")
+end, { silent = true, desc = "Build Latex" })
 map({ "n" }, "<F6>", function()
-    vim.cmd("LspTexlabCleanArtifacts")
-    vim.cmd("LspTexlabCleanAuxiliary")
+    exec("vitex.clean", true)
   end,
   { silent = true, desc = "Clean Latex" })
 map({ "n", "i" }, "<F8>", "<Cmd>OpenPDF<CR>", { silent = true })

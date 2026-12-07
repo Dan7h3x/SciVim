@@ -210,7 +210,7 @@ return {
       local bashls = {
         capabilities = capabilities,
         cmd = { "bash-language-server", "start" },
-        filetypes = { "bash", "zsh", "sh" },
+        filetypes = { "bash", "dash", "sh" },
         root_markers = { '.git', vim.loop.cwd() },
         settings = {
           bashIde = {
@@ -400,7 +400,47 @@ return {
           },
         },
       }
-      setlsp("texlab", texlab)
+      -- setlsp("texlab", texlab)
+      -- local texquill = {
+      --   capabilities = capabilities,
+      --   cmd = { "texquill", "--stdio" },
+      --   filetypes = { "tex", "latex", "plaintex" },
+      --   root_markers = { ".latexmkrc", 'latexmkrc', '.git' or vim.uv.cwd() },
+      --   handlers = {
+      --     ['workspace/diagnostic/refresh'] = function(err, result, ctx, config)
+      --       local response = vim.lsp.handlers['workspace/diagnostic/refresh'](err, result, ctx, config)
+      --       local client = vim.lsp.get_client_by_id(ctx.client_id)
+      --       if not err and client and client:supports_method('workspace/diagnostic') then
+      --         for bufnr in pairs(client.attached_buffers) do
+      --           client:request('textDocument/diagnostic', {
+      --             textDocument = { uri = vim.uri_from_bufnr(bufnr) },
+      --             identifier = client.server_capabilities.diagnosticProvider.identifier,
+      --           }, nil, bufnr)
+      --         end
+      --       end
+      --       return response
+      --     end,
+      --   },
+      --
+      -- }
+      -- setlsp("texquill", texquill)
+      local vitex = {
+        capabilities = capabilities,
+        cmd = { "vitex", "--stdio" },
+        filetypes = { "tex", "plaintex", "bib" },
+        root_markers = { ".latexmkrc", "latexmkrc", ".git", "main.tex" },
+        settings = {
+          vitex = {
+            diagnostics   = { delayMs = 150, references = true },
+            completion    = { snippets = true },
+            build         = { executable = "pdflatex", args = { "-pdf", "-interaction=nonstopmode", "-synctex=1", "%f" }, onSave = false },
+            formatting    = { indentEnvironments = true, indentWidth = 2 },
+            -- Zathura example. Placeholders: %p pdf, %l line (1-based), %F tex file
+            forwardSearch = { executable = "zathura", args = { "--synctex-forward", "%l:1:%F", "%p" } },
+          },
+        },
+      }
+      setlsp("vitex", vitex)
 
       local tinymist = {
         capabilities = capabilities,
@@ -454,58 +494,6 @@ return {
       }
       -- setlsp("clangd", clangd)
 
-      local rustanal = {
-        capabilities = capabilities,
-        cmd = { "rust-analyzer" },
-        filetypes = { "rust", "ron" },
-        settings = {
-          ['rust-analyzer'] = {
-            cargo = {
-              features = 'all',
-              buildScripts = {
-                enable = true,
-              },
-              -- https://rust-analyzer.github.io/book/configuration#cargo.targetDir
-              targetDir = true,
-            },
-            checkOnSave = false,
-            check = {
-              command = 'clippy',
-            },
-            inlayHints = {
-              closingBraceHints = {
-                enable = false,
-              },
-            },
-            lens = {
-              implementations = {
-                enable = false,
-              },
-              references = {
-                adt = {
-                  enable = false,
-                },
-                enumVariant = {
-                  enable = false,
-                },
-                method = {
-                  enable = false,
-                },
-                trait = {
-                  enable = false,
-                },
-              },
-            },
-            procMacro = {
-              enable = true,
-            },
-            references = {
-              excludeImports = true,
-            },
-          },
-        },
-      }
-      setlsp("rustanal", rustanal)
 
       local zls = {
         capabilities = capabilities,
@@ -535,6 +523,26 @@ return {
         filetypes = { "markdown", "markdownx" }
       }
       setlsp("rumdl", rumdl)
+
+
+      local awk = {
+        capabilities = capabilities,
+        root_markers = { vim.uv.cwd() },
+        cmd = { "awk-language-server" },
+        filetypes = { "awk" },
+        single_file_support = true,
+        handlers = {
+          ['workspace/workspaceFolders'] = function()
+            return { {
+              uri = 'file://' .. vim.fn.getcwd(),
+              name = 'current_dir',
+            } }
+          end
+        }
+      }
+      setlsp("awk", awk)
     end,
+
+
   },
 }

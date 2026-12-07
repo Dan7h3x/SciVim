@@ -12,7 +12,7 @@ return {
           },
 
           ["tex-fmt"] = {
-            prepend_args = { "--wraplen", "120", "--tabsize", "4" },
+            prepend_args = { "--wraplen", "120" },
           },
         },
         formatters_by_ft = {

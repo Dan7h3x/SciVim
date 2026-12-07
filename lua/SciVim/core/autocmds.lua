@@ -194,7 +194,7 @@ vim.api.nvim_create_autocmd({ "BufReadPost" }, {
     "*.pdf",
   },
   callback = function()
-    vim.fn.jobstart({ "zathura", vim.fn.expand("%:p") }, { detach = true })
+    vim.fn.jobstart({ "oxucu", "--id", "'Nvim'", vim.fn.expand("%:p") }, { detach = true })
     vim.api.nvim_buf_delete(0, {})
   end,
   group = openPDF,
@@ -207,7 +207,7 @@ vim.api.nvim_create_user_command("OpenPDF", function()
     vim.notify("There is no file to open", vim.log.levels.ERROR)
   end
   local pdf = file:gsub("%." .. ext .. "$", ".pdf")
-  vim.fn.jobstart({ "xdg-open", pdf }, { detach = true })
+  vim.fn.jobstart({ "oxucu", "--id", "'Nvim'", pdf }, { detach = true })
 end, { force = true })
 
 

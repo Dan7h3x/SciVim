@@ -208,7 +208,7 @@ local function create_floating_notification(notification)
   -- Create buffer
   local buf = api.nvim_create_buf(false, true)
   api.nvim_buf_set_option(buf, "bufhidden", "wipe")
-  api.nvim_buf_set_option(buf, "filetype", "markdown")
+  -- api.nvim_buf_set_option(buf, "filetype", "markdown")
   api.nvim_buf_set_lines(buf, 0, -1, false, content)
   api.nvim_buf_set_option(buf, "modifiable", false)
   local title = icon .. " " .. notification.title

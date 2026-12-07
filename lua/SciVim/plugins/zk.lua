@@ -1,7 +1,7 @@
 return {
   {
     dir = "~/.config/nvim/lua/zk/",
-    lazy = false,
+    lazy = true,
 
     opts = {
       -- Root directory for notes (resolved to absolute on setup)

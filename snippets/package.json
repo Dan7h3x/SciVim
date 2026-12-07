@@ -27,8 +27,12 @@
         "path": "./cpp.json"
       },
       {
-        "language":"qml",
-        "path":"./qml.json"
+        "language": "qml",
+        "path": "./qml.json"
+      },
+      {
+        "language": "rust",
+        "path": "./rust.json"
       },
       {
         "language": "all",
