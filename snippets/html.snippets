@@ -1,0 +1,95 @@
+snippet ! HTML5 page
+	<!DOCTYPE html>
+	<html lang="${1:en}">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>${2:Document}</title>
+	</head>
+	<body>
+		$0
+	</body>
+	</html>
+snippet div Div
+	<div class="${1}">
+		${0:$TM_SELECTED_TEXT}
+	</div>
+snippet tag Any tag
+	<${1:div}>${0:$TM_SELECTED_TEXT}</$1>
+snippet a Link
+	<a href="${1:#}">${0:text}</a>
+snippet img Image
+	<img src="${1}" alt="${2}">
+snippet ul Unordered list
+	<ul>
+		<li>${0}</li>
+	</ul>
+snippet ol Ordered list
+	<ol>
+		<li>${0}</li>
+	</ol>
+snippet li List item
+	<li>${0}</li>
+snippet p Paragraph
+	<p>${0:$TM_SELECTED_TEXT}</p>
+snippet h1 Heading 1
+	<h1>${0}</h1>
+snippet h2 Heading 2
+	<h2>${0}</h2>
+snippet h3 Heading 3
+	<h3>${0}</h3>
+snippet span Span
+	<span>${0:$TM_SELECTED_TEXT}</span>
+snippet btn Button
+	<button type="${1|button,submit,reset|}">${0}</button>
+snippet in Input
+	<input type="${1|text,email,password,number,checkbox,radio,date,file|}" name="${2}" id="${3:$2}">
+snippet label Label
+	<label for="${1}">${0}</label>
+snippet form Form
+	<form action="${1}" method="${2|post,get|}">
+		$0
+	</form>
+snippet sel Select
+	<select name="${1}">
+		<option value="${2}">${0}</option>
+	</select>
+snippet ta Textarea
+	<textarea name="${1}" rows="${2:4}">${0}</textarea>
+snippet table Table
+	<table>
+		<thead>
+			<tr><th>${1}</th></tr>
+		</thead>
+		<tbody>
+			<tr><td>${0}</td></tr>
+		</tbody>
+	</table>
+snippet nav Navigation
+	<nav>
+		<a href="${1:/}">${0:Home}</a>
+	</nav>
+snippet sec Section
+	<section id="${1}">
+		${0:$TM_SELECTED_TEXT}
+	</section>
+snippet header Header
+	<header>
+		$0
+	</header>
+snippet main Main
+	<main>
+		$0
+	</main>
+snippet footer Footer
+	<footer>
+		$0
+	</footer>
+snippet css Stylesheet link
+	<link rel="stylesheet" href="${1:style.css}">
+snippet js Script tag
+	<script src="${1:main.js}" defer></script>
+snippet meta Meta tag
+	<meta name="${1:description}" content="${0}">
+snippet com Comment
+	<!-- ${0:$TM_SELECTED_TEXT} -->

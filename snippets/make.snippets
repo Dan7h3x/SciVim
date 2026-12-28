@@ -1,0 +1,18 @@
+snippet phony Phony target
+	.PHONY: ${1:all}
+	$1:
+		${0}
+snippet target Target
+	${1:target}: ${2:deps}
+		${0}
+snippet var Variable
+	${1:CC} ?= ${0:cc}
+snippet help Help target
+	.PHONY: help
+	help:
+		@grep -E '^[a-z-]+:' \$(MAKEFILE_LIST)
+snippet wild Source wildcard
+	SRC := \$(wildcard ${0:src/*.c})
+snippet pat Pattern rule
+	%.o: %.c
+		\$(CC) \$(CFLAGS) -c \$< -o \$@

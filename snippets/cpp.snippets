@@ -1,0 +1,66 @@
+extends c
+snippet main Main function
+	int main(int argc, char** argv) {
+		$0
+		return 0;
+	}
+snippet ios Common headers
+	#include <iostream>
+	#include <string>
+	#include <vector>
+snippet cout Print line
+	std::cout << ${0} << '\n';
+snippet cerr Print error
+	std::cerr << ${0} << '\n';
+snippet cls Class
+	class ${1:$CLASS_NAME} {
+	public:
+		$1() = default;
+		~$1() = default;
+
+	private:
+		$0
+	};
+snippet st Struct
+	struct ${1:Name} {
+		$0
+	};
+snippet ns Namespace
+	namespace ${1:name} {
+	${0:$TM_SELECTED_TEXT}
+	}  // namespace $1
+snippet tmpl Template
+	template <typename ${1:T}>
+	$0
+snippet fore Range for
+	for (const auto& ${1:item} : ${2:items}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet lam Lambda
+	auto ${1:name} = [${2:&}](${3}) {
+		$0
+	};
+snippet vec Vector
+	std::vector<${1:int}> ${2:values}${0};
+snippet map Unordered map
+	std::unordered_map<${1:std::string}, ${2:int}> ${0:table};
+snippet uptr Unique pointer
+	auto ${1:ptr} = std::make_unique<${2:Type}>(${0});
+snippet sptr Shared pointer
+	auto ${1:ptr} = std::make_shared<${2:Type}>(${0});
+snippet opt Optional
+	std::optional<${1:int}> ${0:value};
+snippet try Try catch
+	try {
+		${1:$TM_SELECTED_TEXT}
+	} catch (const std::exception& ${2:e}) {
+		std::cerr << $2.what() << '\n';$0
+	}
+snippet sort Sort a range
+	std::sort(${1:v}.begin(), $1.end()${0});
+snippet find Find in range
+	auto ${1:it} = std::find(${2:v}.begin(), $2.end(), ${0:value});
+snippet guard Lock guard
+	std::lock_guard<std::mutex> ${1:lock}(${0:mutex});
+snippet cast Static cast
+	static_cast<${1:int}>(${0:$TM_SELECTED_TEXT})

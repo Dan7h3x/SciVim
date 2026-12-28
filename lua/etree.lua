@@ -44,14 +44,10 @@ local function scan(dir)
   return items
 end
 
-local function git_status()
+local git_generation = 0
+
+local function apply_git(top, out)
   S.git = {}
-  if not cfg.git or vim.fn.executable('git') == 0 then return end
-  local ok, top = U.run({ 'git', 'rev-parse', '--show-toplevel' }, { cwd = S.root })
-  if not ok then return end
-  top = vim.trim(top)
-  local good, out = U.run({ 'git', 'status', '--porcelain', '-z' }, { cwd = top })
-  if not good then return end
   -- git reports the real path; map it back if root goes through a symlink
   local real_root = uv.fs_realpath(S.root) or S.root
   local parts, i = vim.split(out, '\0', { plain = true }), 1
@@ -72,16 +68,44 @@ local function git_status()
   end
 end
 
-local function diag_for(path, isdir)
-  if not cfg.diagnostics then return end
-  local worst
-  for _, d in ipairs(vim.diagnostic.get(nil)) do
-    local name = api.nvim_buf_is_valid(d.bufnr) and api.nvim_buf_get_name(d.bufnr) or ''
-    if (name == path or (isdir and inside(name, path))) and d.severity <= 2 then
-      worst = math.min(worst or 4, d.severity)
+local function git_status()
+  git_generation = git_generation + 1
+  local generation, root = git_generation, S.root
+  local function stale() return generation ~= git_generation or root ~= S.root end
+  local function none()
+    if not stale() and next(S.git) then S.git = {} M.render() end
+  end
+  if not cfg.git or vim.fn.executable('git') == 0 then return none() end
+  local function run(cmd, cwd, done)
+    if not pcall(vim.system, cmd, { cwd = cwd, text = true }, vim.schedule_wrap(done)) then none() end
+  end
+  run({ 'git', 'rev-parse', '--show-toplevel' }, root, function(res)
+    if res.code ~= 0 then return none() end
+    local top = vim.trim(res.stdout)
+    run({ 'git', 'status', '--porcelain', '-z' }, top, function(st)
+      if st.code ~= 0 or stale() then return end
+      apply_git(top, st.stdout)
+      M.render()
+    end)
+  end)
+end
+
+--- Worst error or warning per file and its parent folders.
+local function diagnostic_map()
+  local map, names = {}, {}
+  if not cfg.diagnostics then return map end
+  for _, d in ipairs(vim.diagnostic.get(nil, { severity = { min = vim.diagnostic.severity.WARN } })) do
+    local name = names[d.bufnr]
+    if name == nil then
+      name = api.nvim_buf_is_valid(d.bufnr) and api.nvim_buf_get_name(d.bufnr) or ''
+      names[d.bufnr] = name
+    end
+    if name ~= '' then
+      map[name] = math.min(map[name] or 4, d.severity)
+      for parent in fs.parents(name) do map[parent] = math.min(map[parent] or 4, d.severity) end
     end
   end
-  return worst
+  return map
 end
 
 function M.render()
@@ -92,6 +116,7 @@ function M.render()
     cursor_path = n and n.path
   end
   local lines, hls, nodes = {}, {}, {}
+  local diagnostics = diagnostic_map()
   lines[1] = ' ' .. vim.fn.fnamemodify(S.root, ':~')
   nodes[1] = { path = S.root, dir = true, root = true, name = fs.basename(S.root) }
   local function walk(dir, depth)
@@ -111,15 +136,20 @@ function M.render()
       local istart = #mark + #indent
       hls[#hls + 1] = { row, istart, istart + #icon, ihl }
       local nstart = istart + #icon + 1
+      for level = 0, depth - 1 do
+        hls[#hls + 1] = { row, virt = { { '│', 'EtreeIndent' } }, col = #mark + level * 2 }
+      end
       local g = S.git[item.path]
+      local ghl = (g == '?' and 'EtreeGitUntracked') or (g == 'A' and 'EtreeGitAdded')
+        or (g == 'D' and 'EtreeGitDeleted') or (g == 'M' and 'EtreeGitModified') or 'EtreeGit'
       local nhl = S.marks[item.path] and 'EtreeMarked'
         or (S.clip and S.clip.cut and S.clip.set[item.path] and 'Comment')
-        or (g and 'EtreeGit') or (item.dir and 'Directory') or nil
+        or (g and ghl) or (item.dir and 'Directory') or nil
       if nhl then hls[#hls + 1] = { row, nstart, #line, nhl } end
       local virt = {}
-      local sev = diag_for(item.path, item.dir)
+      local sev = diagnostics[item.path]
       if sev then virt[#virt + 1] = { sev == 1 and ' E' or ' W', sev == 1 and 'DiagnosticError' or 'DiagnosticWarn' } end
-      if g then virt[#virt + 1] = { ' ' .. g, 'EtreeGit' } end
+      if g then virt[#virt + 1] = { ' ' .. g, ghl } end
       if #virt > 0 then hls[#hls + 1] = { row, virt = virt } end
       if open then walk(item.path, depth + 1) end
     end
@@ -128,9 +158,11 @@ function M.render()
   S.nodes = nodes
   U.set_lines(S.buf, lines)
   api.nvim_buf_clear_namespace(S.buf, ns, 0, -1)
-  api.nvim_buf_set_extmark(S.buf, ns, 0, 0, { end_col = #lines[1], hl_group = 'Title' })
+  api.nvim_buf_set_extmark(S.buf, ns, 0, 0, { end_col = #lines[1], hl_group = 'EtreeRoot' })
   for _, h in ipairs(hls) do
-    if h.virt then
+    if h.col then
+      api.nvim_buf_set_extmark(S.buf, ns, h[1], h.col, { virt_text = h.virt, virt_text_pos = 'overlay' })
+    elseif h.virt then
       api.nvim_buf_set_extmark(S.buf, ns, h[1], 0, { virt_text = h.virt, virt_text_pos = 'eol' })
     else
       api.nvim_buf_set_extmark(S.buf, ns, h[1], h[2], { end_col = h[3], hl_group = h[4] })
@@ -145,8 +177,8 @@ end
 
 function M.refresh()
   if not buf_ok() then return end
-  git_status()
   M.render()
+  git_status()
 end
 
 local function node() return win_ok() and S.nodes[api.nvim_win_get_cursor(S.win)[1]] or nil end
@@ -464,6 +496,14 @@ local function set_keys(buf)
   map('<Tab>', function()
     local n = node()
     if not n or n.dir then return end
+    local image = require('epack.image')
+    if image.is_image(n.path) then
+      local pbuf, pwin = U.float({ '' }, { title = n.name, width = math.floor(vim.o.columns * 0.6), height = math.floor(vim.o.lines * 0.6) })
+      vim.bo[pbuf].modifiable = true
+      image.preview(n.path, pbuf, pwin)
+      api.nvim_create_autocmd('BufWipeout', { buffer = pbuf, once = true, callback = image.clear })
+      return
+    end
     local fd = io.open(n.path, 'rb')
     if not fd then return err('cannot read file') end
     local data = fd:read(32 * 1024) or ''
@@ -500,6 +540,7 @@ local function set_keys(buf)
   end
   map('f', function()
     local dir = node_dir()
+    if package.loaded.epick then return require('epick').open('files', { cwd = dir }) end
     vim.ui.input({ prompt = 'Find name contains: ' }, function(q)
       if not q or q == '' then return end
       local found = fs.find(function(name, parent)
@@ -512,6 +553,7 @@ local function set_keys(buf)
   end, 'find')
   map('g/', function()
     local dir = node_dir()
+    if package.loaded.epick then return require('epick').open('grep', { cwd = dir }) end
     vim.ui.input({ prompt = 'Grep: ' }, function(q)
       if not q or q == '' then return end
       local cmd = vim.fn.executable('rg') == 1 and { 'rg', '--vimgrep', '--', q, dir }
@@ -545,7 +587,7 @@ function M.open(dir)
   local current = api.nvim_buf_get_name(0)
   local from_file = vim.bo.buftype == '' and current ~= ''
   if dir then S.root = fs.normalize(vim.fn.fnamemodify(dir, ':p')):gsub('(.)/$', '%1')
-  elseif not S.root then S.root = fs.normalize(uv.cwd()) end
+  elseif not S.root then S.root = fs.normalize(U.cwd()) end
   if not win_ok() then
     if not buf_ok() then
       S.buf = api.nvim_create_buf(false, true)
@@ -576,7 +618,8 @@ function M.toggle() if win_ok() then M.close() else M.open() end end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   S.hidden = cfg.hidden
-  U.links({ EtreeGit = 'Changed', EtreeMarked = 'IncSearch' })
+  U.links({ EtreeGit = 'Changed', EtreeMarked = 'IncSearch', EtreeRoot = 'Title', EtreeIndent = 'NonText',
+    EtreeGitAdded = 'Added', EtreeGitModified = 'Changed', EtreeGitDeleted = 'Removed', EtreeGitUntracked = 'Special' })
   U.map('n', cfg.keys.toggle, M.toggle, { desc = 'Etree: toggle' })
   U.map('n', cfg.keys.reveal, function()
     local path = api.nvim_buf_get_name(0)

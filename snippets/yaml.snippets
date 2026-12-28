@@ -1,0 +1,28 @@
+snippet kv Key and value
+	${1:key}: ${0:value}
+snippet list List
+	${1:items}:
+		- ${0}
+snippet multi Block string
+	${1:key}: |
+		${0}
+snippet gha GitHub Actions workflow
+	name: ${1:ci}
+	on: [push, pull_request]
+	jobs:
+		${2:build}:
+			runs-on: ubuntu-latest
+			steps:
+				- uses: actions/checkout@v4
+				- run: ${0:make test}
+snippet step Actions step
+	- name: ${1:step}
+		run: ${0}
+snippet compose Docker Compose service
+	services:
+		${1:app}:
+			image: ${2:alpine}
+			ports:
+				- "${3:8080}:${4:8080}"
+			environment:
+				- ${0:KEY=value}

@@ -1,0 +1,75 @@
+snippet flex Flexbox
+	display: flex;
+	flex-direction: ${1|row,column|};
+	gap: ${0:1rem};
+snippet center Center content
+	display: flex;
+	align-items: center;
+	justify-content: center;
+snippet grid Grid
+	display: grid;
+	grid-template-columns: repeat(${1:auto-fit}, minmax(${2:240px}, 1fr));
+	gap: ${0:1rem};
+snippet pos Position
+	position: ${1|relative,absolute,fixed,sticky|};
+	inset: ${0:0};
+snippet abs Fill parent
+	position: absolute;
+	inset: 0;
+snippet m Margin
+	margin: ${0};
+snippet mx Center block
+	margin-inline: auto;
+snippet p Padding
+	padding: ${0};
+snippet w Width
+	width: ${0:100%};
+snippet mw Max width
+	max-width: ${0:65ch};
+snippet h Height
+	height: ${0};
+snippet bg Background
+	background: ${0};
+snippet col Color
+	color: ${0};
+snippet fs Font size
+	font-size: ${0:1rem};
+snippet fw Font weight
+	font-weight: ${0|400,500,600,700|};
+snippet ff System font
+	font-family: system-ui, sans-serif;
+snippet bd Border
+	border: ${1:1px} solid ${0:currentColor};
+snippet br Border radius
+	border-radius: ${0:0.5rem};
+snippet sh Box shadow
+	box-shadow: 0 ${1:4px} ${2:12px} rgb(0 0 0 / ${0:0.15});
+snippet tr Transition
+	transition: ${1:all} ${2:200ms} ease;
+snippet tf Transform
+	transform: ${0:translateY(-2px)};
+snippet ell Ellipsis
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+snippet var CSS variable
+	var(--${1:name}${0})
+snippet root Root variables
+	:root {
+		--${1:color}: ${0};
+	}
+snippet media Media query
+	@media (${1|min-width,max-width|}: ${2:768px}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet dark Dark mode
+	@media (prefers-color-scheme: dark) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet kf Keyframes
+	@keyframes ${1:name} {
+		from { ${2} }
+		to { ${0} }
+	}
+snippet imp Import
+	@import url("${0}");

@@ -1,0 +1,25 @@
+snippet date Today, ISO format
+	$CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE
+snippet time Current time
+	$CURRENT_HOUR:$CURRENT_MINUTE
+snippet datetime Date and time
+	$CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE $CURRENT_HOUR:$CURRENT_MINUTE:$CURRENT_SECOND
+snippet uuid Random UUID
+	$UUID
+snippet todo TODO comment
+	$LINE_COMMENT TODO($USER_NAME): $0
+snippet fixme FIXME comment
+	$LINE_COMMENT FIXME($USER_NAME): $0
+snippet note NOTE comment
+	$LINE_COMMENT NOTE: $0
+snippet hr Section divider
+	$LINE_COMMENT ---------------------------------------------------------------------------
+	$LINE_COMMENT ${1:Section}
+	$LINE_COMMENT ---------------------------------------------------------------------------
+snippet fname File name
+	$TM_FILENAME
+snippet lorem Placeholder text
+	Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.
+snippet mit MIT license line
+	SPDX-License-Identifier: MIT
+	Copyright (c) $CURRENT_YEAR ${1:$USER_NAME}

@@ -1,0 +1,16 @@
+snippet kv Key and string
+	"${1:key}": "${0}"
+snippet obj Object
+	"${1:key}": {
+		$0
+	}
+snippet arr Array
+	"${1:key}": [${0}]
+snippet pkg package.json
+	{
+		"name": "${1:$TM_FILENAME_BASE}",
+		"version": "0.1.0",
+		"scripts": {
+			"test": "${0}"
+		}
+	}

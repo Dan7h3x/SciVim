@@ -1,0 +1,41 @@
+snippet mod Module
+	module ${1:$CLASS_NAME} where
+
+	$0
+snippet main Main
+	main :: IO ()
+	main = do
+		${0}
+snippet fn Function with type
+	${1:name} :: ${2:Int} -> ${3:Int}
+	$1 ${4:x} = ${0}
+snippet imp Import
+	import ${0}
+snippet impq Qualified import
+	import qualified ${1:Data.Map} as ${0:Map}
+snippet data Data type
+	data ${1:Name} = $1
+		{ ${2:field} :: ${0:String}
+		} deriving (Show, Eq)
+snippet new Newtype
+	newtype ${1:Name} = $1 ${0:String}
+snippet cls Type class
+	class ${1:Name} a where
+		${2:method} :: ${0:a -> String}
+snippet ins Instance
+	instance ${1:Show} ${2:Type} where
+		${0}
+snippet case Case
+	case ${1:value} of
+		${2:pattern} -> ${3}
+		_ -> ${0}
+snippet let Let in
+	let ${1:name} = ${2:value}
+	in ${0}
+snippet guard Guards
+	| ${1:condition} = ${2}
+	| otherwise = ${0}
+snippet lam Lambda
+	\\${1:x} -> ${0}
+snippet lang Language pragma
+	{-# LANGUAGE ${0:OverloadedStrings} #-}

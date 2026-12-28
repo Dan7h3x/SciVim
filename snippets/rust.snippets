@@ -1,0 +1,139 @@
+snippet fn Function
+	fn ${1:name}(${2}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet fnr Function returning
+	fn ${1:name}(${2}) -> ${3:i32} {
+		$0
+	}
+snippet pfn Public function
+	pub fn ${1:name}(${2}) -> ${3:()} {
+		$0
+	}
+snippet afn Async function
+	async fn ${1:name}(${2}) -> ${3:()} {
+		$0
+	}
+snippet main Main
+	fn main() {
+		$0
+	}
+snippet mainr Main with Result
+	fn main() -> Result<(), Box<dyn std::error::Error>> {
+		$0
+		Ok(())
+	}
+snippet let Let
+	let ${1:name} = ${0};
+snippet letm Mutable let
+	let mut ${1:name} = ${0};
+snippet st Struct
+	#[derive(Debug, Clone)]
+	struct ${1:Name} {
+		${2:field}: ${0:String},
+	}
+snippet enum Enum
+	#[derive(Debug)]
+	enum ${1:Name} {
+		${0},
+	}
+snippet impl Impl block
+	impl ${1:Type} {
+		$0
+	}
+snippet new Constructor
+	pub fn new(${1}) -> Self {
+		Self { $0 }
+	}
+snippet implt Trait impl
+	impl ${1:Trait} for ${2:Type} {
+		$0
+	}
+snippet disp Implement Display
+	impl std::fmt::Display for ${1:Type} {
+		fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+			write!(f, "${2:{\}}", ${0:self.0})
+		}
+	}
+snippet trait Trait
+	trait ${1:Name} {
+		fn ${2:method}(&self)${0};
+	}
+snippet match Match
+	match ${1:value} {
+		${2:pattern} => ${3:()},
+		_ => ${0:()},
+	}
+snippet mo Match Option
+	match ${1:option} {
+		Some(${2:value}) => $0,
+		None => {}
+	}
+snippet mr Match Result
+	match ${1:result} {
+		Ok(${2:value}) => $0,
+		Err(${3:e}) => return Err($3.into()),
+	}
+snippet if If
+	if ${1:condition} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet ifl If let
+	if let ${1:Some(value)} = ${2:option} {
+		$0
+	}
+snippet lete Let else
+	let ${1:Some(value)} = ${2:option} else {
+		${0:return;}
+	};
+snippet for For
+	for ${1:item} in ${2:items} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet wh While
+	while ${1:condition} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet wl While let
+	while let ${1:Some(value)} = ${2:iter.next()} {
+		$0
+	}
+snippet loop Loop
+	loop {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet cl Closure
+	|${1:x}| ${0}
+snippet pl Println
+	println!("${1:{\}}"${0});
+snippet epl Eprintln
+	eprintln!("${1:{\}}"${0});
+snippet dbg Debug macro
+	dbg!(&${0});
+snippet fmt Format
+	format!("${1:{\}}", ${0})
+snippet vec Vec macro
+	vec![${0}]
+snippet map HashMap
+	let mut ${1:map} = std::collections::HashMap::new();
+snippet test Test function
+	#[test]
+	fn ${1:name}() {
+		$0
+	}
+snippet tmod Test module
+	#[cfg(test)]
+	mod tests {
+		use super::*;
+
+		#[test]
+		fn ${1:works}() {
+			$0
+		}
+	}
+snippet ae Assert equal
+	assert_eq!(${1:left}, ${0:right});
+snippet der Derive
+	#[derive(${1:Debug, Clone, PartialEq})]
+snippet use Use
+	use ${0};

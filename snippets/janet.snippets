@@ -1,0 +1,48 @@
+snippet defn Function
+	(defn ${1:name}
+		"${2:Docstring.}"
+		[${3}]
+		${0})
+snippet def Constant
+	(def ${1:name} ${0})
+snippet var Variable
+	(var ${1:name} ${0})
+snippet let Let
+	(let [${1:name} ${2:value}]
+		${0:$TM_SELECTED_TEXT})
+snippet fn Anonymous function
+	(fn [${1:x}] ${0})
+snippet if If
+	(if ${1:test}
+		${2:then}
+		${0:else})
+snippet when When
+	(when ${1:test}
+		${0:$TM_SELECTED_TEXT})
+snippet cond Cond
+	(cond
+		${1:test} ${2:result}
+		${0:default})
+snippet each Each
+	(each ${1:x} ${2:items}
+		${0})
+snippet for For
+	(for ${1:i} 0 ${2:10}
+		${0})
+snippet loop Loop
+	(loop [${1:x} :in ${2:items}]
+		${0})
+snippet try Try
+	(try
+		${1:$TM_SELECTED_TEXT}
+		([${2:err}] ${0}))
+snippet imp Import
+	(import ${1:module} :as ${0:name})
+snippet main Main
+	(defn main
+		[& args]
+		${0})
+snippet pp Pretty print
+	(pp ${0})
+snippet tbl Table
+	@{:${1:key} ${0:value}}

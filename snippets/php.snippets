@@ -1,0 +1,72 @@
+snippet php Open tag
+	<?php
+
+	declare(strict_types=1);
+
+	$0
+snippet fn Function
+	function ${1:name}(${2}): ${3:void}
+	{
+		$0
+	}
+snippet class Class
+	class ${1:$TM_FILENAME_BASE}
+	{
+		$0
+	}
+snippet ctor Constructor
+	public function __construct(private ${1:string} \$${2:name})
+	{
+		$0
+	}
+snippet meth Method
+	public function ${1:name}(${2}): ${3:void}
+	{
+		$0
+	}
+snippet int Interface
+	interface ${1:Name}
+	{
+		$0
+	}
+snippet v Variable
+	\$${1:name} = ${0};
+snippet th This property
+	\$this->${0}
+snippet if If
+	if (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet fore Foreach
+	foreach (\$${1:items} as \$${2:item}) {
+		$0
+	}
+snippet forek Foreach with key
+	foreach (\$${1:items} as \$${2:key} => \$${3:value}) {
+		$0
+	}
+snippet for For
+	for (\$${1:i} = 0; \$$1 < ${2:n}; \$$1++) {
+		$0
+	}
+snippet match Match
+	match (${1:value}) {
+		${2:a} => ${3:b},
+		default => ${0:null},
+	}
+snippet try Try catch
+	try {
+		${1:$TM_SELECTED_TEXT}
+	} catch (${2:\\Throwable} \$${3:e}) {
+		$0
+	}
+snippet arr Array
+	\$${1:items} = [${0}];
+snippet ns Namespace
+	namespace ${0:App};
+snippet use Use
+	use ${0};
+snippet dd Dump
+	var_dump(${0});
+snippet echo Echo
+	echo ${0};

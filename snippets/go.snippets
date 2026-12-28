@@ -1,0 +1,132 @@
+snippet pkg Package
+	package ${1:main}
+snippet main Main
+	func main() {
+		$0
+	}
+snippet fn Function
+	func ${1:name}(${2}) ${3:error} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet meth Method
+	func (${1:r} *${2:Type}) ${3:Name}(${4}) ${5:error} {
+		$0
+	}
+snippet imp Import block
+	import (
+		"${0:fmt}"
+	)
+snippet v Short declaration
+	${1:name} := ${0}
+snippet var Variable
+	var ${1:name} ${0:string}
+snippet const Constants
+	const (
+		${1:Name} = ${0}
+	)
+snippet st Struct
+	type ${1:Name} struct {
+		${2:Field} ${0:string}
+	}
+snippet int Interface
+	type ${1:Name} interface {
+		${0}
+	}
+snippet if If
+	if ${1:condition} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet iferr Check error
+	if err != nil {
+		return ${1:err}
+	}
+snippet errw Wrap error
+	if err != nil {
+		return ${1:}fmt.Errorf("${2:context}: %w", err)
+	}
+snippet for For loop
+	for ${1:i} := 0; $1 < ${2:n}; $1++ {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet forr Range
+	for ${1:_}, ${2:v} := range ${3:items} {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sw Switch
+	switch ${1:value} {
+	case ${2:a}:
+		$0
+	default:
+	}
+snippet sel Select
+	select {
+	case ${1:v} := <-${2:ch}:
+		$0
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+snippet go Goroutine
+	go func() {
+		$0
+	}()
+snippet def Defer
+	defer ${0}
+snippet defc Deferred func
+	defer func() {
+		$0
+	}()
+snippet ch Channel
+	${1:ch} := make(chan ${2:int}${0})
+snippet mk Make slice
+	${1:s} := make([]${2:int}, 0, ${0:n})
+snippet map Map
+	${1:m} := make(map[${2:string}]${0:int})
+snippet wg Wait group
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		$0
+	}()
+	wg.Wait()
+snippet mu Locked section
+	${1:mu}.Lock()
+	defer $1.Unlock()
+snippet ctx Context with timeout
+	ctx, cancel := context.WithTimeout(context.Background(), ${1:5}*time.Second)
+	defer cancel()
+snippet pf Printf
+	fmt.Printf("${1:%v}\n", ${0})
+snippet pl Println
+	fmt.Println(${0})
+snippet lg Log fatal
+	log.Fatalf("${1:%v}", ${0:err})
+snippet test Test
+	func Test${1:Name}(t *testing.T) {
+		$0
+	}
+snippet tt Table test
+	tests := []struct {
+		name string
+		in   ${1:string}
+		want ${2:string}
+	}{
+		{"${3:case}", ${4:""}, ${5:""}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ${6:fn}(tc.in); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+snippet bench Benchmark
+	func Benchmark${1:Name}(b *testing.B) {
+		for b.Loop() {
+			$0
+		}
+	}
+snippet http HTTP handler
+	func ${1:handle}(w http.ResponseWriter, r *http.Request) {
+		$0
+	}

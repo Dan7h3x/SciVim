@@ -5,64 +5,142 @@ local M = {}
 
 local js = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' }
 local presets = {
-  lua_ls = { cmd = { 'lua-language-server' }, filetypes = { 'lua' },
+  lua_ls = {
+    cmd = { 'lua-language-server' },
+    filetypes = { 'lua' },
     root_markers = { { '.luarc.json', '.luarc.jsonc', '.stylua.toml' }, '.git' },
-    settings = { Lua = { runtime = { version = 'LuaJIT' },
-      workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } },
-      hint = { enable = true }, codeLens = { enable = true }, telemetry = { enable = false } } } },
-  basedpyright = { cmd = { 'basedpyright-langserver', '--stdio' }, filetypes = { 'python' },
-    root_markers = { 'pyproject.toml', 'setup.py', 'requirements.txt', '.git' } },
-  pyright = { cmd = { 'pyright-langserver', '--stdio' }, filetypes = { 'python' },
-    root_markers = { 'pyproject.toml', 'setup.py', 'requirements.txt', '.git' },
-    settings = { python = { analysis = { autoSearchPaths = true, diagnosticMode = 'openFilesOnly' } } } },
-  ruff = { cmd = { 'ruff', 'server' }, filetypes = { 'python' },
-    root_markers = { 'pyproject.toml', 'ruff.toml', '.git' } },
-  ts_ls = { cmd = { 'typescript-language-server', '--stdio' }, filetypes = js,
+    settings = {
+      Lua = {
+        hint = { enable = true },
+        codeLens = { enable = true },
+        telemetry = { enable = false }
+      }
+    }
+  },
+  ty = {
+    cmd = { "ty", "server" },
+    filetypes = { "python" },
+    root_markers = { ".git", "pyproject.toml", "setup.py", "requirement.txt" },
+    settings = {
+      ty = {
+        diagnosticMode = "workspace",
+        inlayHints = { variableTypes = true, callArguments = true },
+        completions = { autoImport = false, completeFunctionParentheses = true }
+      }
+    }
+  },
+  ruff = {
+    cmd = { 'ruff', 'server' },
+    filetypes = { 'python' },
+    root_markers = { 'pyproject.toml', 'ruff.toml', '.git' },
+    init_option = {
+      settings = {
+        loglevel = "error",
+      }
+    }
+  },
+  ts_ls = {
+    cmd = { 'typescript-language-server', '--stdio' },
+    filetypes = js,
     root_markers = { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' },
-    init_options = { hostInfo = 'neovim' } },
-  rust_analyzer = { cmd = { 'rust-analyzer' }, filetypes = { 'rust' },
+    init_options = { hostInfo = 'neovim' }
+  },
+  rust_analyzer = {
+    cmd = { 'rust-analyzer' },
+    filetypes = { 'rust' },
     root_markers = { 'Cargo.toml', '.git' },
-    settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } } },
-  gopls = { cmd = { 'gopls' }, filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
+    settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } }
+  },
+  gopls = {
+    cmd = { 'gopls' },
+    filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
     root_markers = { 'go.work', 'go.mod', '.git' },
-    settings = { gopls = { staticcheck = true, usePlaceholders = true,
-      hints = { parameterNames = true, assignVariableTypes = true } } } },
-  clangd = { cmd = { 'clangd', '--background-index', '--clang-tidy' },
+    settings = {
+      gopls = {
+        staticcheck = true,
+        usePlaceholders = true,
+        hints = { parameterNames = true, assignVariableTypes = true }
+      }
+    }
+  },
+  clangd = {
+    cmd = { 'clangd', '--background-index', '--clang-tidy' },
     filetypes = { 'c', 'cpp', 'objc', 'objcpp', 'cuda' },
-    root_markers = { 'compile_commands.json', 'compile_flags.txt', '.clangd', '.git' } },
+    root_markers = { 'compile_commands.json', 'compile_flags.txt', '.clangd', '.git' }
+  },
   bashls = { cmd = { 'bash-language-server', 'start' }, filetypes = { 'sh', 'bash' }, root_markers = { '.git' } },
-  jsonls = { cmd = { 'vscode-json-language-server', '--stdio' }, filetypes = { 'json', 'jsonc' },
-    root_markers = { '.git' }, init_options = { provideFormatter = true } },
-  html = { cmd = { 'vscode-html-language-server', '--stdio' }, filetypes = { 'html' },
-    root_markers = { 'package.json', '.git' }, init_options = { provideFormatter = true } },
-  cssls = { cmd = { 'vscode-css-language-server', '--stdio' }, filetypes = { 'css', 'scss', 'less' },
-    root_markers = { 'package.json', '.git' }, init_options = { provideFormatter = true } },
+  jsonls = {
+    cmd = { 'vscode-json-language-server', '--stdio' },
+    filetypes = { 'json', 'jsonc' },
+    root_markers = { '.git' },
+    init_options = { provideFormatter = true }
+  },
+  html = {
+    cmd = { 'vscode-html-language-server', '--stdio' },
+    filetypes = { 'html' },
+    root_markers = { 'package.json', '.git' },
+    init_options = { provideFormatter = true }
+  },
+  cssls = {
+    cmd = { 'vscode-css-language-server', '--stdio' },
+    filetypes = { 'css', 'scss', 'less' },
+    root_markers = { 'package.json', '.git' },
+    init_options = { provideFormatter = true }
+  },
   yamlls = { cmd = { 'yaml-language-server', '--stdio' }, filetypes = { 'yaml' }, root_markers = { '.git' } },
   marksman = { cmd = { 'marksman', 'server' }, filetypes = { 'markdown' }, root_markers = { '.marksman.toml', '.git' } },
   zls = { cmd = { 'zls' }, filetypes = { 'zig' }, root_markers = { 'build.zig', '.git' } },
+  vitex = {
+    cmd = {"vitex", "--stdio"},
+    filetypes = { "tex", "plaintex", "bib", "cls" },
+    root_markers = { ".git", vim.uv.cwd() },
+    settings = {
+      vitex = {
+        diagnostics   = { delayMs = 300, references = true },
+        completion    = { snippets = true },
+        build         = {
+          executable = "latexmk",
+          args = { "-pdf", "-interaction=nonstopmode", "-synctex=1", "%f" },
+          onSave = false
+        },
+        codeLens      = { build = true, labels = true },
+        spell         = { enabled = true, language = "en_US" },
+        formatting    = { indentEnvironments = true, indentWidth = 2 },
+        -- Zathura example. Placeholders: %p pdf, %l line (1-based), %F tex file
+        forwardSearch = {
+          executable = "oxucu",
+          args = { "--synctex-forward", "%l:1:%F", "%p" }
+        },
+      },
+    }
+  }
 }
 
 local defaults = {
-  servers = {},          -- name = {} to override/add, name = false to disable
-  auto_detect = true,    -- enable every preset whose executable is on $PATH
-  completion = true,     -- builtin LSP completion with autotrigger
-  inlay_hints = false,
+  servers = {},       -- name = {} to override/add, name = false to disable
+  auto_detect = true, -- enable every preset whose executable is on $PATH
+  completion = true,  -- builtin LSP completion with autotrigger
+  inlay_hints = true,
   codelens = false,
   document_highlight = true,
   folding = true,
   inline_completion = true,
   linked_editing = true,
   on_type_formatting = true,
-  format_on_save = true, -- true, or a list of filetypes
+  format_on_save = false, -- true, or a list of filetypes
   progress = true,
   diagnostics = {
-    severity_sort = true, update_in_insert = false, underline = true,
+    severity_sort = true,
+    update_in_insert = false,
+    underline = true,
     virtual_text = { spacing = 2, source = 'if_many' },
-    float = { border = 'rounded', source = true },
-    signs = { text = { [1] = 'E', [2] = 'W', [3] = 'I', [4] = 'H' } },
-    jump = { on_jump = function(d, bufnr)
-      if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
-    end },
+    float = { source = true }, -- border follows 'winborder'
+    signs = {},
+    jump = {
+      on_jump = function(d, bufnr)
+        if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
+      end
+    },
   },
   capabilities = {},
   on_attach = nil,
@@ -77,6 +155,7 @@ local function feature(name)
 end
 
 local function want_format(buf)
+  if vim.g.epack_eformat then return false end -- Eformat handles saving
   if not autoformat or vim.b[buf].elsp_noformat then return false end
   local f = cfg.format_on_save
   if type(f) == 'table' then return vim.tbl_contains(f, vim.bo[buf].filetype) end
@@ -97,7 +176,8 @@ local function keymaps(client, buf)
   map('textDocument/references', '<leader>lr', b.references, 'references')
   map('textDocument/rename', '<leader>ln', b.rename, 'rename')
   map('textDocument/codeAction', '<leader>la', b.code_action, 'code action', { 'n', 'x' })
-  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format', { 'n', 'x' })
+  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format',
+    { 'n', 'x' })
   map('textDocument/signatureHelp', '<leader>lk', b.signature_help, 'signature help')
   map('workspace/symbol', '<leader>ls', b.workspace_symbol, 'workspace symbols')
   map('textDocument/documentSymbol', '<leader>lo', b.document_symbol, 'document symbols')
@@ -111,8 +191,10 @@ local function keymaps(client, buf)
   map(nil, '<leader>lQ', vim.diagnostic.setloclist, 'buffer diagnostics')
   map(nil, '<leader>lv', function()
     local c = vim.diagnostic.config()
-    vim.diagnostic.config({ virtual_lines = not c.virtual_lines,
-      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false })
+    vim.diagnostic.config({
+      virtual_lines = not c.virtual_lines,
+      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false
+    })
   end, 'toggle virtual lines')
   map('textDocument/inlayHint', '<leader>lI', function()
     vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
@@ -125,13 +207,13 @@ end
 
 local function on_attach(ev)
   local client = vim.lsp.get_client_by_id(ev.data.client_id)
-  if not client then return end
+  if not client or client.name == 'ecomp' then return end
   local buf = ev.buf
   local function has(m) return client:supports_method(m, buf) end
 
   keymaps(client, buf)
 
-  if cfg.completion and has('textDocument/completion') then
+  if cfg.completion and not vim.g.epack_ecomp and has('textDocument/completion') then
     vim.lsp.completion.enable(true, client.id, buf, { autotrigger = true })
     U.map('i', '<C-Space>', vim.lsp.completion.get, { buffer = buf, desc = 'LSP: complete' })
   end
@@ -178,15 +260,18 @@ local function progress(ev)
   local done = value.kind == 'end'
   pcall(api.nvim_echo, { { value.message or (done and 'done' or value.title or '') } }, false, {
     id = ('elsp.%d.%s'):format(client.id, tostring(ev.data.params.token)),
-    kind = 'progress', source = 'elsp', title = client.name,
-    status = done and 'success' or 'running', percent = value.percentage,
+    kind = 'progress',
+    source = 'elsp',
+    title = client.name,
+    status = done and 'success' or 'running',
+    percent = value.percentage,
   })
 end
 
 function M.info()
   local lines = { '# Elsp', '', 'Enabled servers: ' .. (next(M.enabled) and table.concat(M.enabled, ', ') or 'none'),
     'Not installed:   ' .. (next(M.missing) and table.concat(M.missing, ', ') or 'none'), '', '## Attached here' }
-  local clients = vim.lsp.get_clients({ bufnr = 0 })
+  local clients = vim.tbl_filter(function(c) return c.name ~= 'ecomp' end, vim.lsp.get_clients({ bufnr = 0 }))
   if #clients == 0 then lines[#lines + 1] = '- none' end
   for _, c in ipairs(clients) do
     lines[#lines + 1] = ('- %s (id %d)  root: %s'):format(c.name, c.id, c.root_dir or '-')
@@ -205,6 +290,9 @@ end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   M.enabled, M.missing = {}, {}
+  if not cfg.diagnostics.signs.text then
+    cfg.diagnostics.signs.text = { U.diag(1), U.diag(2), U.diag(3), U.diag(4) }
+  end
   vim.diagnostic.config(cfg.diagnostics)
   vim.lsp.config('*', {
     capabilities = vim.tbl_deep_extend('force', vim.lsp.protocol.make_client_capabilities(), {
@@ -218,7 +306,7 @@ function M.setup(opts)
   for n, v in pairs(cfg.servers) do names[n] = v ~= false or nil end
   -- only one python type checker at a time
   if names.pyright and names.basedpyright and not cfg.servers.pyright
-    and vim.fn.executable('basedpyright-langserver') == 1 then
+      and vim.fn.executable('basedpyright-langserver') == 1 then
     names.pyright = nil
   end
 
@@ -238,17 +326,20 @@ function M.setup(opts)
   table.sort(M.missing)
   if #M.enabled > 0 then vim.lsp.enable(M.enabled) end
 
-  if cfg.completion then
+  if cfg.completion and not vim.g.epack_ecomp then
     vim.opt.completeopt = { 'menuone', 'noselect', 'popup', 'fuzzy' }
   end
 
   local group = api.nvim_create_augroup('elsp', { clear = true })
   api.nvim_create_autocmd('LspAttach', { group = group, callback = on_attach })
-  api.nvim_create_autocmd('BufWritePre', { group = group, callback = function(ev)
-    if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
-      vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
+  api.nvim_create_autocmd('BufWritePre', {
+    group = group,
+    callback = function(ev)
+      if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
+        vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
+      end
     end
-  end })
+  })
   if cfg.progress then api.nvim_create_autocmd('LspProgress', { group = group, callback = progress }) end
 
   api.nvim_create_user_command('Elsp', function(a)

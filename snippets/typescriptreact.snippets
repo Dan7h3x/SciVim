@@ -1,0 +1,9 @@
+extends typescript react
+snippet tsrfc Typed component
+	type ${1:$CLASS_NAME}Props = {
+		${2:title}: ${3:string};
+	};
+
+	export default function $1({ $2 }: $1Props) {
+		return <div>{$2}$0</div>;
+	}

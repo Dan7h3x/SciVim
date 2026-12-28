@@ -1,0 +1,20 @@
+extends scheme
+snippet lang Language line
+	#lang racket
+snippet st Struct
+	(struct ${1:name} (${2:fields}) #:transparent)
+snippet req Require
+	(require ${0})
+snippet prov Provide
+	(provide ${0})
+snippet for For list
+	(for/list ([${1:x} (in-list ${2:items})])
+		${0})
+snippet match Match
+	(match ${1:value}
+		[${2:pattern} ${3}]
+		[_ ${0}])
+snippet test Test submodule
+	(module+ test
+		(require rackunit)
+		(check-equal? ${1:actual} ${0:expected}))

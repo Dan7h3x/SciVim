@@ -1,0 +1,9 @@
+extends sh
+snippet arr Array
+	${1:items}=(${0})
+snippet fora Loop over array
+	for ${1:item} in "\${${2:items}[@]}"; do
+		$0
+	done
+snippet assoc Associative array
+	declare -A ${0:map}

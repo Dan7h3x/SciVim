@@ -1,0 +1,63 @@
+snippet rfc Function component
+	export default function ${1:$CLASS_NAME}(${2:props}) {
+		return (
+			<div>
+				$0
+			</div>
+		);
+	}
+snippet rafc Arrow component
+	const ${1:$CLASS_NAME} = (${2:props}) => {
+		return <>$0</>;
+	};
+
+	export default $1;
+snippet us useState
+	const [${1:value}, set${2:Value}] = useState(${0:null});
+snippet ue useEffect
+	useEffect(() => {
+		$0
+	}, [${1}]);
+snippet uec useEffect with cleanup
+	useEffect(() => {
+		${2}
+		return () => {
+			$0
+		};
+	}, [${1}]);
+snippet ur useRef
+	const ${1:ref} = useRef(${0:null});
+snippet um useMemo
+	const ${1:value} = useMemo(() => ${2}, [${0}]);
+snippet ucb useCallback
+	const ${1:handler} = useCallback((${2}) => {
+		$0
+	}, [${3}]);
+snippet uctx useContext
+	const ${1:value} = useContext(${0:Context});
+snippet urd useReducer
+	const [${1:state}, ${2:dispatch}] = useReducer(${3:reducer}, ${0:initialState});
+snippet ctx Context and provider
+	const ${1:Name}Context = createContext(null);
+
+	export function $1Provider({ children }) {
+		return <$1Context.Provider value={${0}}>{children}</$1Context.Provider>;
+	}
+snippet hook Custom hook
+	export function use${1:Name}(${2}) {
+		$0
+	}
+snippet cn className
+	className="${0}"
+snippet frag Fragment
+	<>
+		${0:$TM_SELECTED_TEXT}
+	</>
+snippet jmap Render a list
+	{${1:items}.map((${2:item}) => (
+		<${3:li} key={$2.${4:id}}>$0</$3>
+	))}
+snippet jand Conditional render
+	{${1:condition} && ${0}}
+snippet onc onClick
+	onClick={() => ${0}}

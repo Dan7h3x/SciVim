@@ -14,12 +14,11 @@ local defaults = {
     '██║ ╚████║ ╚████╔╝ ██║██║ ╚═╝ ██║',
     '╚═╝  ╚═══╝  ╚═══╝  ╚═╝╚═╝     ╚═╝',
   },
-  recent = 5,
-  projects = 5,
-  session = true,  -- save a session per directory on exit
-  findfunc = true, -- fuzzy :find
+  recent = 4,
+  projects = 3,
+  session = true, -- save a session per directory on exit
   project_markers = { '.git', 'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'Makefile' },
-  keys = { find = '<leader>ff', grep = '<leader>fg', open = '<leader>h' },
+  keys = { open = '<leader>h' },
 }
 local cfg
 local start_ms = uv.hrtime()
@@ -46,7 +45,7 @@ local function save_pinned(list)
 end
 
 function M.add_project(dir)
-  dir = fs.normalize(vim.fn.fnamemodify(dir or uv.cwd(), ':p')):gsub('(.)/$', '%1')
+  dir = fs.normalize(vim.fn.fnamemodify(dir or U.cwd(), ':p')):gsub('(.)/$', '%1')
   local list = load_pinned()
   if not vim.tbl_contains(list, dir) then table.insert(list, 1, dir) end
   save_pinned(list)
@@ -87,40 +86,14 @@ local function projects(recent)
   return vim.list_slice(out, 1, cfg.projects)
 end
 
--- files -------------------------------------------------------------------
-local cache
-local function list_files()
-  if cache then return cache end
-  local ok, out = false, ''
-  if vim.fn.executable('git') == 1 then
-    ok, out = U.run({ 'git', 'ls-files', '-co', '--exclude-standard' })
-  end
-  if (not ok or out == '') and vim.fn.executable('rg') == 1 then
-    ok, out = U.run({ 'rg', '--files', '--hidden', '-g', '!.git' })
-  end
-  if ok and out ~= '' then
-    cache = vim.split(out, '\n', { trimempty = true })
-  else
-    cache = {}
-    for name, type in fs.dir(uv.cwd(), { depth = 6, skip = function(d)
-      return not (d:match('^%.') or d:match('node_modules'))
-    end }) do
-      if type == 'file' then cache[#cache + 1] = name end
-      if #cache >= 20000 then break end
-    end
-  end
-  return cache
-end
 
-function M.findfunc(arg)
-  local files = list_files()
-  if arg == '' then return files end
-  return vim.fn.matchfuzzy(files, arg)
+function M.find()
+  if package.loaded.epick then return require('epick').open('files') end
+  api.nvim_feedkeys(':find ', 'n', false)
 end
-
-function M.find() api.nvim_feedkeys(':find ', 'n', false) end
 
 function M.grep()
+  if package.loaded.epick then return require('epick').open('grep') end
   vim.ui.input({ prompt = 'Grep: ' }, function(q)
     if not q or q == '' then return end
     local cmd = vim.fn.executable('rg') == 1 and { 'rg', '--vimgrep', '--smart-case', '--', q }
@@ -135,7 +108,7 @@ end
 
 -- sessions ----------------------------------------------------------------
 local function session_file(dir)
-  return fs.joinpath(vim.fn.stdpath('state'), 'edash_sessions', ((dir or uv.cwd()):gsub('[/\\:]', '%%')) .. '.vim')
+  return fs.joinpath(vim.fn.stdpath('state'), 'edash_sessions', ((dir or U.cwd()):gsub('[/\\:]', '%%')) .. '.vim')
 end
 
 function M.save_session()
@@ -149,6 +122,7 @@ function M.save_session()
   vim.fn.mkdir(fs.dirname(file), 'p')
   local old = vim.o.sessionoptions
   vim.o.sessionoptions = 'buffers,curdir,folds,tabpages,winsize'
+  ---@diagnostic disable-next-line: param-type-mismatch
   pcall(vim.cmd, 'mksession! ' .. vim.fn.fnameescape(file))
   vim.o.sessionoptions = old
 end
@@ -164,7 +138,6 @@ local function open_path(path) vim.cmd.edit(vim.fn.fnameescape(path)) end
 
 local function open_project(dir)
   vim.cmd.cd(vim.fn.fnameescape(dir))
-  cache = nil
   local ok, etree = pcall(require, 'etree')
   if ok then
     vim.cmd.enew()
@@ -175,10 +148,6 @@ local function open_project(dir)
 end
 
 local function shortcuts()
-  local function etree()
-    local ok, t = pcall(require, 'etree')
-    if ok then t.open(uv.cwd()) else vim.cmd.Explore() end
-  end
   return {
     { 'n', 'New file', function()
       vim.cmd.enew()
@@ -186,14 +155,12 @@ local function shortcuts()
     end },
     { 'f', 'Find file',       M.find },
     { 'g', 'Grep text',       M.grep },
-    { 'e', 'Explorer',        etree },
     { 's', 'Restore session', M.restore_session },
     { 'c', 'Config', function()
       vim.cmd("silent cd " .. vim.fn.stdpath("config"))
-      open_path(fs.joinpath(vim.fn.stdpath('config'), 'init.lua'))
+      vim.notify("Changed to Config", vim.log.levels.INFO)
     end },
     { 'u', 'Update plugins', function() vim.pack.update() end },
-    { 'h', 'Health',         function() vim.cmd.checkhealth() end },
     { 'q', 'Quit',           function() vim.cmd('confirm qa') end },
   }
 end
@@ -204,7 +171,7 @@ local function info()
   local ok, plugins = pcall(function() return vim.pack.get(nil, { info = false }) end)
   if ok and #plugins > 0 then parts[#parts + 1] = #plugins .. ' plugins' end
   if startup_ms then parts[#parts + 1] = ('started in %.0f ms'):format(startup_ms) end
-  local cwd = vim.fn.fnamemodify(uv.cwd(), ':~')
+  local cwd = vim.fn.fnamemodify(U.cwd(), ':~')
   local good, branch = U.run({ 'git', 'branch', '--show-current' }, { timeout = 1000 })
   if good and vim.trim(branch) ~= '' then cwd = cwd .. '  (' .. vim.trim(branch) .. ')' end
   return table.concat(parts, '  ·  '), cwd
@@ -237,19 +204,19 @@ local function render()
       nil, { key = key, run = action })
   end
   add('')
-  for _, l in ipairs(cfg.header) do center(l, 'Function') end
+  for _, l in ipairs(cfg.header) do center(l, 'EdashHeader') end
   local versions, cwd = info()
-  center(os.date('%A, %d %B %Y'), 'Comment')
+  center(os.date('%A, %d %B %Y'), 'EdashDate')
   add('')
   for _, s in ipairs(shortcuts()) do row(s[2], s[1], s[3]) end
   local recent = recent_files()
   -- files under the working directory first
-  local here = uv.cwd() .. '/'
+  local here = U.cwd() .. '/'
   local ordered = vim.tbl_filter(function(p) return vim.startswith(p, here) end, recent)
   vim.list_extend(ordered, vim.tbl_filter(function(p) return not vim.startswith(p, here) end, recent))
   if #ordered > 0 then
     add('')
-    add('Recent files', 'Title')
+    add('Recent files', 'EdashSection')
     for i = 1, math.min(cfg.recent, #ordered, 9) do
       local p = ordered[i]
       local icon = U.icon(fs.basename(p), 'file')
@@ -259,7 +226,7 @@ local function render()
   local list = projects(recent)
   if #list > 0 then
     add('')
-    add('Projects', 'Title')
+    add('Projects', 'EdashSection')
     local keys = { 'a', 'b', 'd', 'i', 'm', 'o', 'r', 't', 'v' }
     for i, dir in ipairs(list) do
       if not keys[i] then break end
@@ -267,8 +234,8 @@ local function render()
     end
   end
   add('')
-  center(versions, 'Comment')
-  center(cwd, 'Comment')
+  center(versions, 'EdashFooter')
+  center(cwd, 'EdashFooter')
 
   U.set_lines(buf, lines)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
@@ -277,7 +244,10 @@ local function render()
   end
   for lnum, item in pairs(items) do
     api.nvim_buf_set_extmark(buf, ns, lnum - 1, #lines[lnum] - #item.key,
-      { end_col = #lines[lnum], hl_group = 'Special' })
+      { end_col = #lines[lnum], hl_group = 'EdashKey' })
+    local first = #lines[lnum]:match('^%s*')
+    local icon = lines[lnum]:sub(first + 1):match('^[\194-\244][\128-\191]+')
+    if icon then api.nvim_buf_set_extmark(buf, ns, lnum - 1, first, { end_col = first + #icon, hl_group = 'EdashIcon' }) end
     vim.keymap.set('n', item.key, item.run, { buffer = buf, nowait = true, silent = true })
   end
   state.items = items
@@ -340,6 +310,14 @@ end
 
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
+  U.links({
+    EdashHeader = 'EpackAccent',
+    EdashDate = 'EpackMuted',
+    EdashSection = 'EpackSection',
+    EdashKey = 'EpackKey',
+    EdashIcon = 'Directory',
+    EdashFooter = 'EpackMuted'
+  })
   if cfg.findfunc then vim.o.findfunc = "v:lua.require'edash'.findfunc" end
   U.map('n', cfg.keys.find, M.find, { desc = 'Edash: find file', silent = false })
   U.map('n', cfg.keys.grep, M.grep, { desc = 'Edash: grep' })
@@ -349,7 +327,7 @@ function M.setup(opts)
     if sub == 'pin' then
       M.add_project(a.fargs[2])
     elseif sub == 'unpin' then
-      M.remove_project(a.fargs[2] or uv.cwd())
+      M.remove_project(a.fargs[2] or U.cwd())
     elseif sub == 'save' then
       M.save_session()
     elseif sub == 'restore' then
@@ -360,7 +338,6 @@ function M.setup(opts)
   end, { nargs = '*', complete = function() return { 'pin', 'unpin', 'save', 'restore' } end })
 
   local group = api.nvim_create_augroup('edash', { clear = true })
-  api.nvim_create_autocmd({ 'CmdlineLeave', 'DirChanged' }, { group = group, callback = function() cache = nil end })
   local from_stdin = false
   api.nvim_create_autocmd('StdinReadPre', { group = group, callback = function() from_stdin = true end })
   api.nvim_create_autocmd({ 'VimResized', 'WinResized' }, {

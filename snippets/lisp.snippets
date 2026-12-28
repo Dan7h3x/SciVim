@@ -1,0 +1,39 @@
+snippet defun Function
+	(defun ${1:name} (${2})
+		"${3:Docstring.}"
+		${0})
+snippet defm Macro
+	(defmacro ${1:name} (${2})
+		`(${0}))
+snippet defv Variable
+	(defvar *${1:name}* ${0:nil})
+snippet defp Parameter
+	(defparameter *${1:name}* ${0:nil})
+snippet defc Class
+	(defclass ${1:name} (${2})
+		((${3:slot} :initarg :$3 :accessor $3))
+		${0})
+snippet let Let
+	(let ((${1:name} ${2:value}))
+		${0:$TM_SELECTED_TEXT})
+snippet if If
+	(if ${1:test}
+		${2:then}
+		${0:else})
+snippet when When
+	(when ${1:test}
+		${0:$TM_SELECTED_TEXT})
+snippet cond Cond
+	(cond (${1:test} ${2:result})
+		(t ${0:default}))
+snippet lam Lambda
+	(lambda (${1:x}) ${0})
+snippet loop Loop collect
+	(loop for ${1:x} in ${2:list}
+		collect ${0:$1})
+snippet fmt Format
+	(format t "${1:~a}~%" ${0})
+snippet pkg Package
+	(defpackage #:${1:name}
+		(:use #:cl)
+		(:export #:${0}))

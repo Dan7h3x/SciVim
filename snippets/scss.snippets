@@ -1,0 +1,9 @@
+extends css
+snippet mix Mixin
+	@mixin ${1:name}(${2}) {
+		$0
+	}
+snippet inc Include
+	@include ${0:name};
+snippet use Use module
+	@use "${0}";

@@ -1,0 +1,55 @@
+snippet ns Namespace
+	(ns ${1:app.core}
+		(:require [${0}]))
+snippet defn Function
+	(defn ${1:name}
+		"${2:Docstring.}"
+		[${3}]
+		${0})
+snippet def Var
+	(def ${1:name} ${0})
+snippet fn Anonymous function
+	(fn [${1:x}] ${0})
+snippet let Let
+	(let [${1:name} ${2:value}]
+		${0:$TM_SELECTED_TEXT})
+snippet if If
+	(if ${1:test}
+		${2:then}
+		${0:else})
+snippet iflet If let
+	(if-let [${1:x} ${2:expr}]
+		${3}
+		${0})
+snippet when When
+	(when ${1:test}
+		${0:$TM_SELECTED_TEXT})
+snippet cond Cond
+	(cond
+		${1:test} ${2:result}
+		:else ${0})
+snippet for For
+	(for [${1:x} ${2:coll}]
+		${0})
+snippet doseq Doseq
+	(doseq [${1:x} ${2:coll}]
+		${0})
+snippet th Thread first
+	(-> ${1:value}
+		${0})
+snippet thl Thread last
+	(->> ${1:coll}
+		${0})
+snippet try Try
+	(try
+		${1:$TM_SELECTED_TEXT}
+		(catch ${2:Exception} ${3:e}
+			${0}))
+snippet rec Record
+	(defrecord ${1:Name} [${0}])
+snippet test Test
+	(deftest ${1:name}-test
+		(testing "${2:behaviour}"
+			(is (= ${3:expected} ${0:actual}))))
+snippet pr Println
+	(println ${0})

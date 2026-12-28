@@ -8,11 +8,11 @@ local ns_pc = api.nvim_create_namespace('ebug_pc')
 local ns_vt = api.nvim_create_namespace('ebug_vt')
 
 local function ask_program()
-  return vim.fn.input('Path to executable: ', uv.cwd() .. '/', 'file')
+  return vim.fn.input('Path to executable: ', U.cwd() .. '/', 'file')
 end
 
 local function python()
-  local venv = vim.env.VIRTUAL_ENV or (uv.fs_stat('.venv') and uv.cwd() .. '/.venv')
+  local venv = vim.env.VIRTUAL_ENV or (uv.fs_stat('.venv') and U.cwd() .. '/.venv')
   if venv then return venv .. '/bin/python' end
   return vim.fn.executable('python3') == 1 and 'python3' or 'python'
 end
@@ -25,30 +25,51 @@ local defaults = {
     lldb = { type = 'stdio', command = 'lldb-dap' },
     codelldb = { type = 'server', command = 'codelldb', args = { '--port', '${port}' } },
     delve = { type = 'server', command = 'dlv', args = { 'dap', '-l', '127.0.0.1:${port}' } },
+    -- built in: no external adapter needed
+    nlua = { type = 'lua', backend = function(...) return require('epack.nlua').backend(...) end },
+    sbcl = { type = 'lua', requires = 'sbcl', backend = function(...) return require('epack.cl').backend(...) end },
   },
   configurations = {
     python = {
-      { name = 'Current file', type = 'python', request = 'launch', program = '${file}',
-        cwd = '${workspaceFolder}', console = 'internalConsole', justMyCode = true, python = python },
+      {
+        name = 'Current file',
+        type = 'python',
+        request = 'launch',
+        program = '${file}',
+        cwd = '${workspaceFolder}',
+        console = 'internalConsole',
+        justMyCode = true,
+        python = python
+      },
     },
     c = {
-      { name = 'Launch (gdb)', type = 'gdb', request = 'launch', program = ask_program, cwd = '${workspaceFolder}' },
+      { name = 'Launch (gdb)',      type = 'gdb',  request = 'launch', program = ask_program, cwd = '${workspaceFolder}' },
       { name = 'Launch (lldb-dap)', type = 'lldb', request = 'launch', program = ask_program, cwd = '${workspaceFolder}' },
+    },
+    lua = {
+      { name = 'Current file (Neovim Lua)', type = 'nlua', request = 'launch', program = '${file}', cwd = '${workspaceFolder}' },
+      { name = 'With my config',            type = 'nlua', request = 'launch', program = '${file}', cwd = '${workspaceFolder}', config = true },
+      { name = 'Stop on first line',        type = 'nlua', request = 'launch', program = '${file}', cwd = '${workspaceFolder}', stopOnEntry = true },
+    },
+    lisp = {
+      { name = 'Current file (SBCL)', type = 'sbcl', request = 'launch', program = '${file}', cwd = '${fileDirname}' },
+      { name = 'Stop on first form',  type = 'sbcl', request = 'launch', program = '${file}', cwd = '${fileDirname}', stopOnEntry = true },
     },
     go = {
       { name = 'Current file', type = 'delve', request = 'launch', program = '${file}' },
-      { name = 'Test package', type = 'delve', request = 'launch', mode = 'test', program = '${fileDirname}' },
+      { name = 'Test package', type = 'delve', request = 'launch', mode = 'test',      program = '${fileDirname}' },
     },
   },
   keys = true,
   panel_width = 45,
   virtual_text = true,
+  persist_breakpoints = true,
 }
 defaults.configurations.cpp = defaults.configurations.c
 defaults.configurations.rust = defaults.configurations.c
 
 local cfg
-local session -- current session or nil
+local session          -- current session or nil
 local breakpoints = {} -- [extmark id .. ':' .. buf] = { buf, id, condition, hit, log }
 local watches = {}
 local last_config
@@ -90,6 +111,10 @@ local function send(s, msg)
   if s.closed then return end
   s.seq = s.seq + 1
   msg.seq = s.seq
+  if s.direct then
+    s.direct(msg)
+    return s.seq
+  end
   local body = vim.json.encode(msg)
   s.write(('Content-Length: %d\r\n\r\n%s'):format(#body, body))
   return s.seq
@@ -137,7 +162,10 @@ local function feed(s, data)
     local header_end = s.buffer:find('\r\n\r\n', 1, true)
     if not header_end then return end
     local len = tonumber(s.buffer:sub(1, header_end):match('Content%-Length:%s*(%d+)'))
-    if not len then s.buffer = s.buffer:sub(header_end + 4) goto continue end
+    if not len then
+      s.buffer = s.buffer:sub(header_end + 4)
+      goto continue
+    end
     if #s.buffer < header_end + 3 + len then return end
     local body = s.buffer:sub(header_end + 4, header_end + 3 + len)
     s.buffer = s.buffer:sub(header_end + 4 + len)
@@ -246,16 +274,16 @@ function M.render()
   add(s and (s.stopped and ('⏸ stopped: ' .. (s.reason or '')) or '▶ running') or '■ no session', nil, 'Title')
   add('F5 continue  F10 over  F11 in  S-F11 out')
 
-  local function vars(list, depth, path)
+  local function vars(list, depth, path, parent)
     for _, v in ipairs(list or {}) do
       local key = path .. '/' .. v.name
       local expandable = (v.variablesReference or 0) > 0
       local open = expandable and ui.open[key]
       add(('%s%s %s = %s'):format(string.rep('  ', depth), expandable and (open and '▾' or '▸') or ' ',
-        v.name, v.value or v.result or ''), { kind = 'var', key = key, var = v })
+        v.name, v.value or v.result or ''), { kind = 'var', key = key, var = v, parent = parent })
       if open then
         if s.vars[v.variablesReference] then
-          vars(s.vars[v.variablesReference], depth + 1, key)
+          vars(s.vars[v.variablesReference], depth + 1, key, v.variablesReference)
         else
           add(string.rep('  ', depth + 1) .. '…')
           M._load_vars(v.variablesReference)
@@ -265,34 +293,35 @@ function M.render()
   end
 
   add('')
-  add('Watches  (a add, d delete)', nil, 'Statement')
+  add('Watches  (a add, d delete)', nil, 'EbugSection')
   for i, w in ipairs(watches) do
     add(('  %s = %s'):format(w.expr, w.value or '?'), { kind = 'watch', index = i })
   end
   if s and s.stopped then
     add('')
-    add('Scopes', nil, 'Statement')
+    add('Scopes', nil, 'EbugSection')
     for _, scope in ipairs(s.scopes or {}) do
       local key = 'scope:' .. scope.name
       if ui.open[key] == nil then ui.open[key] = not scope.expensive end
       add((ui.open[key] and '▾ ' or '▸ ') .. scope.name, { kind = 'scope', key = key })
       if ui.open[key] then
         if s.vars[scope.variablesReference] then
-          vars(s.vars[scope.variablesReference], 1, key)
+          vars(s.vars[scope.variablesReference], 1, key, scope.variablesReference)
         else
           M._load_vars(scope.variablesReference)
         end
       end
     end
     add('')
-    add('Call stack', nil, 'Statement')
+    add('Call stack', nil, 'EbugSection')
     for _, f in ipairs(s.frames or {}) do
       add(('%s %s  %s:%d'):format(f.id == s.frame_id and '→' or ' ', f.name,
-        f.source and (f.source.name or f.source.path and vim.fs.basename(f.source.path)) or '?', f.line), { kind = 'frame', frame = f })
+          f.source and (f.source.name or f.source.path and vim.fs.basename(f.source.path)) or '?', f.line),
+        { kind = 'frame', frame = f })
     end
   end
   add('')
-  add('Breakpoints', nil, 'Statement')
+  add('Breakpoints', nil, 'EbugSection')
   local seen = {}
   for _, bp in pairs(breakpoints) do seen[bp.buf] = true end
   for buf in pairs(seen) do
@@ -307,6 +336,20 @@ function M.render()
   api.nvim_buf_clear_namespace(ui.panel, ns_vt, 0, -1)
   for _, h in ipairs(hls) do
     api.nvim_buf_set_extmark(ui.panel, ns_vt, h[1], 0, { end_col = #lines[h[1] + 1], hl_group = h[2] })
+  end
+  for i, l in ipairs(lines) do
+    local row = rows[i]
+    if row and (row.kind == 'var' or row.kind == 'watch') then
+      local s, e = l:find(' = ', 1, true)
+      if s then
+        local first = #l:match('^[%s▸▾]*')
+        if first < s - 1 then
+          api.nvim_buf_set_extmark(ui.panel, ns_vt, i - 1, first,
+            { end_col = s - 1, hl_group = 'EbugName' })
+        end
+        api.nvim_buf_set_extmark(ui.panel, ns_vt, i - 1, e, { end_col = #l, hl_group = 'EbugValue' })
+      end
+    end
   end
 end
 
@@ -420,11 +463,116 @@ function M._panel_keys(buf)
     end
   end, { buffer = buf })
   U.map('n', 'a', function() M.add_watch() end, { buffer = buf })
+  U.map('n', 's', function()
+    local r = row()
+    if r and r.kind == 'var' then M.set_variable(r.parent, r.var.name, r.var.value) end
+  end, { buffer = buf })
   U.map('n', 'd', function()
     local r = row()
-    if r and r.kind == 'watch' then table.remove(watches, r.index) M.render() end
+    if r and r.kind == 'watch' then
+      table.remove(watches, r.index)
+      M.render()
+    end
   end, { buffer = buf })
   U.map('n', 'q', function() M.close_ui() end, { buffer = buf })
+end
+
+function M.set_variable(ref, name, current, value)
+  local s = session
+  if not s or not s.stopped then return end
+  if not s.capabilities.supportsSetVariable then return notify('this adapter cannot change values') end
+  local function apply(v)
+    if not v or v == '' then return end
+    request(s, 'setVariable', { variablesReference = ref, name = name, value = v }, function(e)
+      if e then return notify(e, 3) end
+      s.vars = {}
+      loading = {}
+      M.render()
+      eval_watches()
+    end)
+  end
+  if value then apply(value) else vim.ui.input({ prompt = name .. ' = ', default = current }, apply) end
+end
+
+-- breakpoints and watches survive restarts, per working directory ------------
+local store = {} -- path -> list of { line, condition, hit, log }
+local function store_file() return vim.fs.joinpath(vim.fn.stdpath('data'), 'ebug.json') end
+
+local function load_store()
+  local fd = io.open(store_file())
+  if not fd then return {} end
+  local ok, data = pcall(vim.json.decode, fd:read('*a'), { luanil = { object = true } })
+  fd:close()
+  return ok and type(data) == 'table' and data or {}
+end
+
+function M.save()
+  if not cfg.persist_breakpoints then return end
+  local saved = vim.deepcopy(store) -- files not opened in this session stay as they were
+  local bufs = {}
+  for _, bp in pairs(breakpoints) do bufs[bp.buf] = true end
+  for path in pairs(saved) do
+    local b = vim.fn.bufnr('^' .. vim.fn.fnameescape(path) .. '$')
+    if b ~= -1 and api.nvim_buf_is_loaded(b) then saved[path] = nil end
+  end
+  for buf in pairs(bufs) do
+    local list = bps_for(buf)
+    for _, b in ipairs(list) do b.key = nil end
+    if #list > 0 then saved[api.nvim_buf_get_name(buf)] = list end
+  end
+  local all = load_store()
+  all[U.cwd()] = {
+    breakpoints = next(saved) and saved or nil,
+    watches = #watches > 0 and vim.tbl_map(function(w) return w.expr end, watches) or nil
+  }
+  if not next(all[U.cwd()]) then all[U.cwd()] = nil end
+  vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
+  local fd = io.open(store_file(), 'w')
+  if fd then
+    fd:write(vim.json.encode(next(all) and all or vim.empty_dict()))
+    fd:close()
+  end
+end
+
+local function restore(buf)
+  local path = api.nvim_buf_get_name(buf)
+  local list = store[path]
+  if not list or #bps_for(buf) > 0 then return end
+  for _, b in ipairs(list) do
+    if b.line <= api.nvim_buf_line_count(buf) then
+      local sign = b.logMessage and '◆' or b.condition and '◐' or '●'
+      local id = api.nvim_buf_set_extmark(buf, ns_bp, b.line - 1, 0,
+        { sign_text = sign, sign_hl_group = 'EbugBreakpoint', priority = 40 })
+      breakpoints[buf .. ':' .. id] = {
+        buf = buf,
+        id = id,
+        condition = b.condition,
+        hit = b.hitCondition,
+        log = b
+            .logMessage
+      }
+    end
+  end
+  sync_buffer(session, buf)
+end
+
+function M.run_last()
+  if session then return M.restart() end
+  if last_config then return M.start(last_config) end
+  M.continue()
+end
+
+function M.breakpoints_to_qf()
+  local bufs, items = {}, {}
+  for _, bp in pairs(breakpoints) do bufs[bp.buf] = true end
+  for buf in pairs(bufs) do
+    for _, b in ipairs(bps_for(buf)) do
+      local text = vim.trim(api.nvim_buf_get_lines(buf, b.line - 1, b.line, false)[1] or '')
+      items[#items + 1] = { bufnr = buf, lnum = b.line, text = text .. (b.condition and ('  if ' .. b.condition) or '') }
+    end
+  end
+  vim.fn.setqflist({}, ' ', { title = 'breakpoints', items = items })
+  if #items > 0 then vim.cmd('botright copen') else notify('no breakpoints') end
 end
 
 function M.add_watch(expr)
@@ -541,14 +689,24 @@ local function substitute(value)
   end
   if type(value) ~= 'string' then return value end
   local vars = {
-    file = api.nvim_buf_get_name(0), workspaceFolder = uv.cwd(),
-    fileDirname = vim.fn.expand('%:p:h'), fileBasename = vim.fn.expand('%:t'),
+    file = api.nvim_buf_get_name(0),
+    workspaceFolder = U.cwd(),
+    fileDirname = vim.fn.expand('%:p:h'),
+    fileBasename = vim.fn.expand('%:t'),
     fileBasenameNoExtension = vim.fn.expand('%:t:r'),
   }
   return (value:gsub('%${(%w+)}', function(k) return vars[k] end))
 end
 
 local function transport(s, adapter)
+  if adapter.type == 'lua' then
+    local server = require('epack.dapserver').create(adapter.backend, function(msg)
+      vim.schedule(function() dispatch(s, msg) end)
+    end)
+    s.direct = server.request
+    s.cleanup = server.close
+    return s.start()
+  end
   local function on_stderr(_, data)
     if data then vim.schedule(function() if not s.closed then log(data) end end) end
   end
@@ -560,7 +718,10 @@ local function transport(s, adapter)
       stderr = on_stderr,
     }, function() vim.schedule(function() finish(s) end) end)
     s.write = function(d) pcall(proc.write, proc, d) end
-    s.cleanup = function() pcall(proc.write, proc, nil) vim.defer_fn(function() pcall(proc.kill, proc, 15) end, 500) end
+    s.cleanup = function()
+      pcall(proc.write, proc, nil)
+      vim.defer_fn(function() pcall(proc.kill, proc, 15) end, 500)
+    end
     return s.start()
   end
   local port = adapter.port
@@ -587,7 +748,10 @@ local function transport(s, adapter)
         tcp:close()
         tries = tries + 1
         if tries > 50 then
-          return vim.schedule(function() notify('cannot connect to adapter: ' .. e, 4) finish(s) end)
+          return vim.schedule(function()
+            notify('cannot connect to adapter: ' .. e, 4)
+            finish(s)
+          end)
         end
         return vim.defer_fn(connect, 100)
       end
@@ -607,14 +771,24 @@ function M.start(config)
   local adapter = cfg.adapters[config.type]
   if type(adapter) == 'function' then adapter = adapter() end
   if not adapter then return notify('no adapter named ' .. tostring(config.type), 4) end
-  if adapter.command and vim.fn.executable(adapter.command) == 0 then
-    return notify('adapter not installed: ' .. adapter.command, 4)
+  local program = adapter.command or adapter.requires
+  if program and vim.fn.executable(program) == 0 then
+    return notify('adapter not installed: ' .. program, 4)
   end
   local resolved = substitute(config)
   if resolved.program == '' then return end
   last_config = config
-  local s = { seq = 0, pending = {}, buffer = '', vars = {}, frames = {}, scopes = {},
-    generation = 0, capabilities = {}, config = resolved }
+  local s = {
+    seq = 0,
+    pending = {},
+    buffer = '',
+    vars = {},
+    frames = {},
+    scopes = {},
+    generation = 0,
+    capabilities = {},
+    config = resolved
+  }
   s.configure_first = adapter.configure_first
   s.launch = function()
     request(s, resolved.request, resolved, function(le)
@@ -627,11 +801,19 @@ function M.start(config)
   end
   s.start = function()
     request(s, 'initialize', {
-      clientID = 'neovim', clientName = 'Ebug', adapterID = config.type, pathFormat = 'path',
-      linesStartAt1 = true, columnsStartAt1 = true, supportsRunInTerminalRequest = true,
+      clientID = 'neovim',
+      clientName = 'Ebug',
+      adapterID = config.type,
+      pathFormat = 'path',
+      linesStartAt1 = true,
+      columnsStartAt1 = true,
+      supportsRunInTerminalRequest = true,
       supportsVariableType = true,
     }, function(e, body)
-      if e then log(e) return finish(s) end
+      if e then
+        log(e)
+        return finish(s)
+      end
       s.capabilities = body
       if not s.configure_first then s.launch() end
     end)
@@ -641,13 +823,16 @@ function M.start(config)
   M.open_ui()
   log('[starting ' .. resolved.name .. ']')
   local ok, e = pcall(transport, s, adapter)
-  if not ok then finish(s) notify(tostring(e), 4) end
+  if not ok then
+    finish(s)
+    notify(tostring(e), 4)
+  end
 end
 
 --- Configurations for the current filetype plus .vscode/launch.json.
 local function configurations()
   local list = vim.deepcopy(cfg.configurations[vim.bo.filetype] or {})
-  local path = uv.cwd() .. '/.vscode/launch.json'
+  local path = U.cwd() .. '/.vscode/launch.json'
   local fd = io.open(path)
   if fd then
     local text = fd:read('*a')
@@ -681,9 +866,13 @@ function M.continue()
   vim.ui.select(list, { prompt = 'Debug', format_item = function(c) return c.name end },
     function(c) if c then M.start(c) end end)
 end
+
 function M.step_over() control('next') end
+
 function M.step_into() control('stepIn') end
+
 function M.step_out() control('stepOut') end
+
 function M.pause()
   local s = session
   if not s then return end
@@ -708,7 +897,10 @@ end
 
 local on_stopped = handlers.stopped
 handlers.stopped = function(s, body)
-  if s.restore then sync_buffer(s, s.restore) s.restore = nil end
+  if s.restore then
+    sync_buffer(s, s.restore)
+    s.restore = nil
+  end
   on_stopped(s, body)
 end
 
@@ -732,7 +924,12 @@ function M.eval(expr)
   if not s then return log('no session') end
   request(s, 'evaluate', { expression = expr, frameId = s.frame_id, context = 'repl' }, function(e, body)
     log(e or body.result or '')
-    if s.stopped then s.vars = {} loading = {} M.render() eval_watches() end
+    if s.stopped then
+      s.vars = {}
+      loading = {}
+      M.render()
+      eval_watches()
+    end
   end)
 end
 
@@ -740,8 +937,8 @@ function M.hover()
   local s = session
   if not s or not s.stopped then return end
   local expr = vim.fn.mode():match('^[vV]')
-    and table.concat(vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() }), ' ')
-    or vim.fn.expand('<cexpr>')
+      and table.concat(vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() }), ' ')
+      or vim.fn.expand('<cexpr>')
   request(s, 'evaluate', { expression = expr, frameId = s.frame_id, context = 'hover' }, function(e, body)
     U.float(vim.split(e or body.result or '', '\n'), { title = expr, enter = true })
   end)
@@ -749,19 +946,27 @@ end
 
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
-  U.links({ EbugBreakpoint = 'DiagnosticError', EbugArrow = 'DiagnosticWarn', EbugLine = 'Visual' })
+  U.links({
+    EbugBreakpoint = 'DiagnosticError',
+    EbugArrow = 'DiagnosticWarn',
+    EbugLine = 'Visual',
+    EbugSection = 'EpackSection',
+    EbugName = 'Identifier',
+    EbugValue = 'String'
+  })
   if cfg.keys then
     local maps = {
-      { '<F5>', M.continue, 'continue/start' }, { '<F9>', function() M.toggle_breakpoint() end, 'breakpoint' },
-      { '<F10>', M.step_over, 'step over' }, { '<F11>', M.step_into, 'step into' },
-      { '<S-F11>', M.step_out, 'step out' }, { '<F23>', M.step_out, 'step out' },
+      { '<F9>',  function() M.toggle_breakpoint() end, 'breakpoint' },
+      { '<F10>', M.step_over,                          'step over' }, { '<F11>', M.step_into, 'step into' },
+      { '<S-F11>',    M.step_out, 'step out' }, { '<F23>', M.step_out, 'step out' },
       { '<leader>dc', M.continue, 'continue/start' }, { '<leader>db', function() M.toggle_breakpoint() end, 'breakpoint' },
       { '<leader>dB', M.conditional_breakpoint, 'conditional breakpoint' }, { '<leader>dL', M.logpoint, 'logpoint' },
-      { '<leader>dX', M.clear_breakpoints, 'clear breakpoints' }, { '<leader>do', M.step_over, 'step over' },
+      { '<leader>dX', M.clear_breakpoints,      'clear breakpoints' }, { '<leader>do', M.step_over, 'step over' },
       { '<leader>di', M.step_into, 'step into' }, { '<leader>dO', M.step_out, 'step out' },
-      { '<leader>dp', M.pause, 'pause' }, { '<leader>dC', M.run_to_cursor, 'run to cursor' },
-      { '<leader>dr', M.restart, 'restart' }, { '<leader>dq', M.stop, 'stop' },
-      { '<leader>du', M.toggle_ui, 'toggle UI' }, { '<leader>dw', function() M.add_watch() end, 'add watch' },
+      { '<leader>dp', M.pause,     'pause' }, { '<leader>dC', M.run_to_cursor, 'run to cursor' },
+      { '<leader>dr', M.restart,   'restart' }, { '<leader>dq', M.stop, 'stop' },
+      { '<leader>du', M.toggle_ui, 'toggle UI' }, { '<leader>dl', M.run_last, 'run last' },
+      { '<leader>dQ', M.breakpoints_to_qf, 'breakpoints to quickfix' }, { '<leader>dw', function() M.add_watch() end, 'add watch' },
     }
     for _, m in ipairs(maps) do U.map('n', m[1], m[2], { desc = 'Ebug: ' .. m[3] }) end
     U.map({ 'n', 'x' }, '<leader>dk', M.hover, { desc = 'Ebug: evaluate' })
@@ -769,10 +974,27 @@ function M.setup(opts)
   api.nvim_create_user_command('Ebug', function(a)
     local f = ({ start = M.continue, stop = M.stop, restart = M.restart, ui = M.toggle_ui,
       clear = M.clear_breakpoints, breakpoint = function() M.toggle_breakpoint() end })[a.args]
-    ;(f or M.continue)()
+    ; (f or M.continue)()
   end, { nargs = '?', complete = function() return { 'start', 'stop', 'restart', 'ui', 'clear', 'breakpoint' } end })
-  api.nvim_create_autocmd('VimLeavePre', { group = api.nvim_create_augroup('ebug', { clear = true }),
-    callback = function() if session and session.cleanup then session.cleanup() end end })
+  local group = api.nvim_create_augroup('ebug', { clear = true })
+  api.nvim_create_autocmd('VimLeavePre', {
+    group = group,
+    callback = function()
+      M.save()
+      if session and session.cleanup then session.cleanup() end
+    end
+  })
+  if cfg.persist_breakpoints then
+    local saved = load_store()[U.cwd()] or {}
+    store = saved.breakpoints or {}
+    if #watches == 0 then
+      for _, expr in ipairs(saved.watches or {}) do watches[#watches + 1] = { expr = expr } end
+    end
+    api.nvim_create_autocmd('BufReadPost', { group = group, callback = function(ev) restore(ev.buf) end })
+    for _, b in ipairs(api.nvim_list_bufs()) do
+      if api.nvim_buf_is_loaded(b) then restore(b) end
+    end
+  end
 end
 
 M._session = function() return session end

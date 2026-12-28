@@ -1,0 +1,50 @@
+extends javascript
+snippet int Interface
+	interface ${1:Name} {
+		${2:key}: ${0:string};
+	}
+snippet type Type alias
+	type ${1:Name} = ${0};
+snippet enum Enum
+	enum ${1:Name} {
+		${0}
+	}
+snippet tfn Typed function
+	function ${1:name}(${2:arg}: ${3:string}): ${4:void} {
+		$0
+	}
+snippet taf Typed arrow
+	const ${1:name} = (${2:arg}: ${3:string}): ${4:void} => {
+		$0
+	};
+snippet gfn Generic function
+	function ${1:name}<${2:T}>(${3:value}: $2): $2 {
+		return $3;$0
+	}
+snippet tclass Typed class
+	class ${1:$CLASS_NAME} {
+		constructor(private readonly ${2:value}: ${3:string}) {}
+		$0
+	}
+snippet abs Abstract class
+	abstract class ${1:Name} {
+		abstract ${2:run}(): ${3:void};
+	}
+snippet impl Implements
+	class ${1:Name} implements ${2:Interface} {
+		$0
+	}
+snippet ro Readonly
+	readonly ${1:name}: ${0:string};
+snippet rec Record
+	Record<${1:string}, ${0:unknown}>
+snippet guard Type guard
+	function is${1:Type}(value: unknown): value is $1 {
+		return ${0};
+	}
+snippet union Discriminated union
+	type ${1:Result} =
+		| { ok: true; value: ${2:string} }
+		| { ok: false; error: ${0:Error} };
+snippet impt Type import
+	import type { ${2:Name} } from '${1:module}';

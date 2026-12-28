@@ -1,0 +1,73 @@
+snippet def Method
+	def ${1:name}(${2})
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet class Class
+	class ${1:$CLASS_NAME}
+		def initialize(${2})
+			$0
+		end
+	end
+snippet mod Module
+	module ${1:$CLASS_NAME}
+		$0
+	end
+snippet if If
+	if ${1:condition}
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet unless Unless
+	unless ${1:condition}
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet case Case
+	case ${1:value}
+	when ${2:a}
+		$0
+	end
+snippet each Each
+	${1:items}.each do |${2:item}|
+		$0
+	end
+snippet eachi Each with index
+	${1:items}.each_with_index do |${2:item}, ${3:i}|
+		$0
+	end
+snippet map Map
+	${1:items}.map { |${2:x}| ${0} }
+snippet sel Select
+	${1:items}.select { |${2:x}| ${0} }
+snippet do Do block
+	do |${1:x}|
+		$0
+	end
+snippet wh While
+	while ${1:condition}
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet begin Begin rescue
+	begin
+		${1:$TM_SELECTED_TEXT}
+	rescue ${2:StandardError} => ${3:e}
+		${0:raise}
+	end
+snippet attr Attribute accessor
+	attr_accessor :${0:name}
+snippet attrr Attribute reader
+	attr_reader :${0:name}
+snippet req Require
+	require '${0}'
+snippet reqr Require relative
+	require_relative '${0}'
+snippet frozen Frozen strings
+	# frozen_string_literal: true
+snippet pp Pretty print
+	pp ${0}
+snippet puts Puts
+	puts "${0}"
+snippet desc RSpec describe
+	RSpec.describe ${1:Subject} do
+		it '${2:works}' do
+			$0
+		end
+	end

@@ -11,6 +11,31 @@ function M.map(mode, lhs, rhs, opts)
   vim.keymap.set(mode, lhs, rhs, opts)
 end
 
+M.border = 'rounded' -- one border style for every float
+
+--- The working directory, or a fallback when it no longer exists.
+function M.cwd()
+  local cwd = uv.cwd()
+  if cwd and uv.fs_stat(cwd) then return cwd end
+  return uv.os_homedir() or '/'
+end
+
+local shared = { EpackTitle = 'FloatTitle', EpackSelection = 'PmenuSel', EpackMatch = 'PmenuMatch',
+  EpackKey = 'Special', EpackSection = 'Statement', EpackMuted = 'Comment', EpackAccent = 'Function' }
+local palette_set = false
+
+--- Groups every module builds on, so a colorscheme can restyle them in one place.
+function M.palette()
+  if palette_set then return end
+  palette_set = true
+  M.links(shared)
+end
+
+local signs = { 'E', 'W', 'I', 'H' }
+local nerd_signs = { '\u{ea87}', '\u{ea6c}', '\u{ea74}', '\u{ea61}' }
+--- The diagnostic symbol used everywhere.
+function M.diag(severity) return (M.nerd and nerd_signs or signs)[severity] or '?' end
+
 --- Define highlight links that the colorscheme or user may override.
 function M.links(tbl)
   local function apply()
@@ -48,8 +73,8 @@ function M.float(lines, opts)
   width = math.max(1, math.min(width, vim.o.columns - 4))
   local height = math.max(1, math.min(opts.height or #lines, vim.o.lines - 6))
   local win = api.nvim_open_win(buf, opts.enter ~= false, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    width = width, height = height,
+    relative = 'editor', style = 'minimal',
+    width = width, height = height, border = M.border,
     row = math.floor((vim.o.lines - height) / 2) - 1,
     col = math.floor((vim.o.columns - width) / 2),
     title = opts.title and (' ' .. opts.title .. ' ') or nil,
@@ -93,7 +118,7 @@ function M.edit_win()
 end
 
 function M.root(path, markers)
-  return vim.fs.root(path or 0, markers or { '.git' }) or uv.cwd()
+  return vim.fs.root(path or 0, markers or { '.git' }) or M.cwd()
 end
 
 -- icons: mini.icons when installed, otherwise a small built-in Nerd Font set.
@@ -109,20 +134,25 @@ local by_ext = {
   png = { '\u{f1c5}', 'Constant' }, jpg = { '\u{f1c5}', 'Constant' }, svg = { '\u{f1c5}', 'Constant' },
 }
 
+local mini -- nil = not looked up yet, false = not installed
+
 function M.icon(name, kind, open)
-  local ok, mini = pcall(require, 'mini.icons')
-  if ok then
+  if mini == nil then
+    local ok, mod = pcall(require, 'mini.icons')
+    mini = ok and mod or false
+  end
+  if mini then
     local good, icon, hl = pcall(mini.get, kind == 'dir' and 'directory' or 'file', name)
     if good then return icon, hl end
   end
   if not M.nerd then
     if kind == 'dir' then return open and 'v' or '>', 'Directory' end
-    return '-', 'Normal'
+    return '-', 'EpackMuted'
   end
   if kind == 'dir' then return open and '\u{f07c}' or '\u{f07b}', 'Directory' end
   local e = by_ext[(name:match('%.([%w]+)$') or ''):lower()]
   if e then return e[1], e[2] end
-  return '\u{f15b}', 'Normal'
+  return '\u{f15b}', 'EpackMuted'
 end
 
 return M

@@ -1,0 +1,96 @@
+snippet sb Bash header
+	#!/usr/bin/env bash
+	set -euo pipefail
+
+	$0
+snippet she POSIX header
+	#!/bin/sh
+	set -eu
+
+	$0
+snippet dir Script directory
+	script_dir=\$(cd -- "\$(dirname -- "\$0")" && pwd)
+snippet fn Function
+	${1:name}() {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet if If
+	if ${1:condition}; then
+		${0:$TM_SELECTED_TEXT}
+	fi
+snippet ife If else
+	if ${1:condition}; then
+		${2::}
+	else
+		${0::}
+	fi
+snippet iff If file exists
+	if [ -f "${1:file}" ]; then
+		$0
+	fi
+snippet ifd If directory
+	if [ -d "${1:dir}" ]; then
+		$0
+	fi
+snippet ifz If empty
+	if [ -z "\${${1:var}:-}" ]; then
+		$0
+	fi
+snippet has Command exists
+	command -v ${1:cmd} >/dev/null 2>&1 || { echo "$1 is required" >&2; exit 1; }
+snippet for For
+	for ${1:item} in ${2:"\$@"}; do
+		${0:$TM_SELECTED_TEXT}
+	done
+snippet fori Counting loop
+	for ((${1:i} = 0; $1 < ${2:10}; $1++)); do
+		$0
+	done
+snippet wh While
+	while ${1:condition}; do
+		${0:$TM_SELECTED_TEXT}
+	done
+snippet read Read lines
+	while IFS= read -r ${1:line}; do
+		$0
+	done < "${2:file}"
+snippet case Case
+	case "\${${1:var}}" in
+		${2:pattern})
+			$0
+			;;
+		*)
+			;;
+	esac
+snippet args Parse flags
+	while getopts "${1:hv}" opt; do
+		case "\$opt" in
+			h) ${2:usage}; exit 0 ;;
+			*) exit 1 ;;
+		esac
+	done
+	shift \$((OPTIND - 1))
+snippet def Default value
+	"\${${1:var}:-${2:default}}"
+snippet req Required variable
+	: "\${${1:VAR}:?$1 is required}"
+snippet sub Command substitution
+	\$(${0:$TM_SELECTED_TEXT})
+snippet tmp Temporary directory
+	tmp=\$(mktemp -d)
+	trap 'rm -rf "\$tmp"' EXIT
+snippet trap Exit trap
+	trap '${0:cleanup}' EXIT INT TERM
+snippet here Heredoc
+	cat <<'${1:EOF}'
+	$0
+	$1
+snippet err Error helper
+	die() {
+		printf '%s\n' "\$*" >&2
+		exit 1
+	}
+snippet log Log helper
+	log() {
+		printf '[%s] %s\n' "\$(date +%H:%M:%S)" "\$*"
+	}

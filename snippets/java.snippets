@@ -1,0 +1,109 @@
+snippet class Class
+	public class ${1:$TM_FILENAME_BASE} {
+		$0
+	}
+snippet main Main method
+	public static void main(String[] args) {
+		$0
+	}
+snippet int Interface
+	public interface ${1:$TM_FILENAME_BASE} {
+		$0
+	}
+snippet rec Record
+	public record ${1:Name}(${2:String value}) {}
+snippet enum Enum
+	public enum ${1:Name} {
+		${0}
+	}
+snippet ctor Constructor
+	public ${1:$TM_FILENAME_BASE}(${2}) {
+		$0
+	}
+snippet m Method
+	public ${1:void} ${2:name}(${3}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sm Static method
+	public static ${1:void} ${2:name}(${3}) {
+		$0
+	}
+snippet field Private field
+	private final ${1:String} ${0:name};
+snippet getter Getter
+	public ${1:String} get${2:Name}() {
+		return ${0:name};
+	}
+snippet setter Setter
+	public void set${1:Name}(${2:String} ${3:name}) {
+		this.$3 = $3;
+	}
+snippet sout Print line
+	System.out.println(${0});
+snippet souf Printf
+	System.out.printf("${1:%s}%n", ${0});
+snippet serr Print error
+	System.err.println(${0});
+snippet if If
+	if (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet for For loop
+	for (int ${1:i} = 0; $1 < ${2:n}; $1++) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet fore For each
+	for (var ${1:item} : ${2:items}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet wh While
+	while (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sw Switch expression
+	switch (${1:value}) {
+		case ${2:a} -> $0;
+		default -> {}
+	}
+snippet try Try catch
+	try {
+		${1:$TM_SELECTED_TEXT}
+	} catch (${2:Exception} ${3:e}) {
+		throw new RuntimeException($3);$0
+	}
+snippet twr Try with resources
+	try (var ${1:res} = ${2:open()}) {
+		$0
+	}
+snippet thr Throw
+	throw new ${1:IllegalArgumentException}("${0}");
+snippet list Array list
+	var ${1:list} = new ArrayList<${2:String}>();
+snippet map Hash map
+	var ${1:map} = new HashMap<${2:String}, ${3:Integer}>();
+snippet stream Stream pipeline
+	${1:list}.stream()
+		.filter(${2:x} -> ${3:true})
+		.map($2 -> ${4:$2})
+		.toList();
+snippet lam Lambda
+	(${1:x}) -> ${0}
+snippet test JUnit test
+	@Test
+	void ${1:shouldWork}() {
+		$0
+	}
+snippet over Override
+	@Override
+	public ${1:String} ${2:toString}() {
+		$0
+	}
+snippet imp Import
+	import ${0};
+snippet doc Javadoc
+	/**
+	 * ${1:Description}.
+	 *
+	 * @param ${2:name} ${3:description}
+	 * @return ${0:description}
+	 */

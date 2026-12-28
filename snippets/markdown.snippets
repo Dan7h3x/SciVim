@@ -1,0 +1,64 @@
+snippet h1 Heading 1
+	# ${0}
+snippet h2 Heading 2
+	## ${0}
+snippet h3 Heading 3
+	### ${0}
+snippet link Link
+	[${1:$TM_SELECTED_TEXT}](${0:url})
+snippet img Image
+	![${1:alt}](${0:path})
+snippet code Code block
+	```${1:lang}
+	${0:$TM_SELECTED_TEXT}
+	```
+snippet task Task item
+	- [ ] ${0}
+snippet tasks Task list
+	- [ ] ${1:first}
+	- [ ] ${0:second}
+snippet table Table
+	| ${1:Name} | ${2:Value} |
+	| --- | --- |
+	| ${3} | ${0} |
+snippet note Note callout
+	> [!${1|NOTE,TIP,IMPORTANT,WARNING,CAUTION|}]
+	> ${0:$TM_SELECTED_TEXT}
+snippet details Collapsible
+	<details>
+	<summary>${1:Summary}</summary>
+
+	${0:$TM_SELECTED_TEXT}
+
+	</details>
+snippet front Front matter
+	---
+	title: ${1:$TM_FILENAME_BASE}
+	date: $CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE
+	tags: [${2}]
+	---
+
+	$0
+snippet foot Footnote
+	[^${1:1}]: ${0}
+snippet bold Bold
+	**${0:$TM_SELECTED_TEXT}**
+snippet ital Italic
+	*${0:$TM_SELECTED_TEXT}*
+snippet kbd Keyboard key
+	<kbd>${0}</kbd>
+snippet mermaid Mermaid diagram
+	```mermaid
+	flowchart LR
+		${1:A} --> ${0:B}
+	```
+snippet readme README skeleton
+	# ${1:Project}
+
+	${2:What it does.}
+
+	## Install
+
+	## Usage
+
+	$0

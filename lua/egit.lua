@@ -26,7 +26,7 @@ local function repo()
   local f = files[api.nvim_get_current_buf()]
   if f then return f.top end
   if vim.b.egit_top then return vim.b.egit_top end
-  local dir = (vim.bo.buftype == '' and name ~= '') and fs.dirname(name) or uv.cwd()
+  local dir = (vim.bo.buftype == '' and name ~= '') and fs.dirname(name) or U.cwd()
   local ok, out = git({ 'rev-parse', '--show-toplevel' }, { cwd = dir })
   if ok then return vim.trim(out) end
   notify('not a git repository', 3)
@@ -73,33 +73,67 @@ local function compute(buf)
   vim.b[buf].egit_status = ('+%d ~%d -%d'):format(add, change, del)
 end
 
-function M.attach(buf)
-  buf = (buf and buf ~= 0) and buf or api.nvim_get_current_buf()
+local attaching = {} -- [buf] = generation, so that late answers are dropped
+
+local function attach(buf, run)
   if not api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype ~= '' or vim.fn.executable('git') == 0 then return end
   local name = api.nvim_buf_get_name(buf)
   if name == '' or not uv.fs_stat(name) then return end
   name = uv.fs_realpath(name) or name
   local dir = fs.dirname(name)
-  local ok, out = git({ 'rev-parse', '--show-toplevel' }, { cwd = dir })
-  if not ok then files[buf] = nil return end
-  local top = vim.trim(out)
-  local tracked, rel = git({ 'ls-files', '--full-name', '--error-unmatch', '--', name }, { cwd = dir })
-  if not tracked then
+  attaching[buf] = (attaching[buf] or 0) + 1
+  local generation = attaching[buf]
+  local function stale() return generation ~= attaching[buf] or not api.nvim_buf_is_valid(buf) end
+  local function detach()
     files[buf] = nil
     api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-    return
   end
-  rel = vim.trim(rel)
+  local top = run({ 'git', 'rev-parse', '--show-toplevel' }, dir)
+  if stale() then return end
+  if top.code ~= 0 then return detach() end
+  local tracked = run({ 'git', '-c', 'core.quotepath=false', 'ls-files', '--full-name', '--error-unmatch', '--', name }, dir)
+  if stale() then return end
+  if tracked.code ~= 0 then return detach() end
+  local root, rel = vim.trim(top.stdout), vim.trim(tracked.stdout)
   -- no text=true: keep CRLF exactly as stored
-  local res = vim.system({ 'git', 'show', ':' .. rel }, { cwd = top }):wait(5000)
-  if res.code ~= 0 or (res.stdout or ''):find('\0') then files[buf] = nil return end
-  files[buf] = { top = top, rel = rel, base = res.stdout or '', hunks = {} }
+  local show = run({ 'git', 'show', ':' .. rel }, root, true)
+  if stale() then return end
+  if show.code ~= 0 or (show.stdout or ''):find('\0') then return detach() end
+  files[buf] = { top = root, rel = rel, base = show.stdout or '', hunks = {} }
   compute(buf)
+end
+
+local function wait_run(cmd, cwd, raw)
+  local ok, proc = pcall(vim.system, cmd, { cwd = cwd, text = not raw })
+  return ok and proc:wait(5000) or { code = 1, stdout = '' }
+end
+
+local function yield_run(cmd, cwd, raw)
+  local co = coroutine.running()
+  local ok = pcall(vim.system, cmd, { cwd = cwd, text = not raw, timeout = 10000 },
+    vim.schedule_wrap(function(res)
+      local good, err = coroutine.resume(co, res)
+      if not good then notify(err, 4) end
+    end))
+  if not ok then return { code = 1, stdout = '' } end
+  return coroutine.yield()
+end
+
+local function resolve_buf(buf) return (buf and buf ~= 0) and buf or api.nvim_get_current_buf() end
+
+--- Read the index version now; used where the next step depends on it.
+function M.attach(buf) attach(resolve_buf(buf), wait_run) end
+
+--- The same without blocking; used by autocommands.
+function M.attach_async(buf)
+  buf = resolve_buf(buf)
+  local ok, err = coroutine.resume(coroutine.create(function() attach(buf, yield_run) end))
+  if not ok then notify(err, 4) end
 end
 
 local function refresh_all()
   for buf in pairs(files) do
-    if api.nvim_buf_is_valid(buf) then M.attach(buf) else files[buf] = nil end
+    if api.nvim_buf_is_valid(buf) then M.attach_async(buf) else files[buf] = nil end
   end
   vim.cmd('silent! checktime')
 end
@@ -418,7 +452,14 @@ function M.refresh_status()
   U.set_lines(buf, lines)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for i, l in ipairs(lines) do
-    if l:match('^%u') then api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { end_col = #l, hl_group = 'Title' }) end
+    if l:match('^Head: ') then
+      api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { end_col = 5, hl_group = 'EgitSection' })
+      api.nvim_buf_set_extmark(buf, ns, i - 1, 6, { end_col = #l, hl_group = 'EgitBranch' })
+    elseif l:match('^%u') then
+      api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { end_col = #l, hl_group = 'EgitSection' })
+    end
+    local hash = l:match('^  (%x%x%x%x%x%x%x+) ')
+    if hash then api.nvim_buf_set_extmark(buf, ns, i - 1, 2, { end_col = 2 + #hash, hl_group = 'EgitHash' }) end
     local r = rows[i]
     if r and r.kind ~= 'commit' then
       api.nvim_buf_set_extmark(buf, ns, i - 1, 2, { end_col = 3,
@@ -580,10 +621,11 @@ end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   blame_on = cfg.blame_line
-  U.links({ EgitAdd = 'Added', EgitChange = 'Changed', EgitDelete = 'Removed' })
+  U.links({ EgitAdd = 'Added', EgitChange = 'Changed', EgitDelete = 'Removed', EgitSection = 'EpackSection',
+    EgitBranch = 'Special', EgitHash = 'Constant' })
   local group = api.nvim_create_augroup('egit', { clear = true })
   api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'FileChangedShellPost' }, { group = group,
-    callback = function(ev) vim.schedule(function() M.attach(ev.buf) end) end })
+    callback = function(ev) vim.schedule(function() M.attach_async(ev.buf) end) end })
   api.nvim_create_autocmd({ 'FocusGained', 'TermClose' }, { group = group,
     callback = function() vim.schedule(refresh_all) end })
   local timer = assert(uv.new_timer())
@@ -593,7 +635,7 @@ function M.setup(opts)
       timer:start(150, 0, vim.schedule_wrap(function() compute(ev.buf) end))
     end
   end })
-  api.nvim_create_autocmd('BufWipeout', { group = group, callback = function(ev) files[ev.buf] = nil end })
+  api.nvim_create_autocmd('BufWipeout', { group = group, callback = function(ev) files[ev.buf], attaching[ev.buf] = nil, nil end })
   api.nvim_create_autocmd('CursorHold', { group = group, callback = function() if blame_on then show_blame() end end })
   api.nvim_create_autocmd('CursorMoved', { group = group,
     callback = function(ev) api.nvim_buf_clear_namespace(ev.buf, ns_blame, 0, -1) end })
@@ -625,7 +667,7 @@ function M.setup(opts)
     for _, m in ipairs(maps) do U.map('n', m[1], m[2], { desc = 'Egit: ' .. m[3] }) end
   end
   for _, buf in ipairs(api.nvim_list_bufs()) do
-    if api.nvim_buf_is_loaded(buf) then M.attach(buf) end
+    if api.nvim_buf_is_loaded(buf) then M.attach_async(buf) end
   end
 end
 

@@ -1,0 +1,33 @@
+snippet from Base image
+	FROM ${1:alpine}:${0:latest}
+snippet multi Multi-stage build
+	FROM ${1:golang} AS build
+	WORKDIR /src
+	COPY . .
+	RUN ${2:go build -o /app}
+
+	FROM ${3:alpine}
+	COPY --from=build /app /app
+	ENTRYPOINT ["/app"]
+snippet run Run
+	RUN ${0}
+snippet apt Install with apt
+	RUN apt-get update \
+		&& apt-get install -y --no-install-recommends ${0} \
+		&& rm -rf /var/lib/apt/lists/*
+snippet apk Install with apk
+	RUN apk add --no-cache ${0}
+snippet copy Copy
+	COPY ${1:.} ${0:.}
+snippet wd Work directory
+	WORKDIR ${0:/app}
+snippet env Environment
+	ENV ${1:KEY}=${0:value}
+snippet arg Build argument
+	ARG ${1:NAME}=${0}
+snippet exp Expose
+	EXPOSE ${0:8080}
+snippet cmd Command
+	CMD ["${0}"]
+snippet hc Health check
+	HEALTHCHECK --interval=30s CMD ${0}

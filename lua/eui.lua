@@ -13,6 +13,9 @@ local defaults = {
     right = { 'recording', 'search', 'selection', 'progress', 'lsp', 'filetype', 'position' },
     components = {}, -- name = function() return 'text', 'HighlightGroup' end
   },
+  -- filetypes (of the focused window) that get no bars
+  hide_statusline = { 'edash', 'help', 'man', 'checkhealth', 'lazy', 'undotree' },
+  hide_bufferline = { 'edash', 'help', 'man', 'checkhealth', 'lazy', 'undotree' },
   input = true,
   select = true,
   notify = true,
@@ -192,10 +195,11 @@ function M.tabline()
     local diag, dhl = '', nil
     if cfg.bufferline.diagnostics then
       local c = vim.diagnostic.count(b)
+      local state = active and 'Active' or ''
       if c[1] then
-        diag, dhl = ' ' .. c[1], 'DiagnosticError'
+        diag, dhl = ' ' .. U.diag(1) .. ' ' .. c[1], 'EuiBufError' .. state
       elseif c[2] then
-        diag, dhl = ' ' .. c[2], 'DiagnosticWarn'
+        diag, dhl = ' ' .. U.diag(2) .. ' ' .. c[2], 'EuiBufWarn' .. state
       end
     end
     local body = ' ' .. head .. icon .. ' ' .. names[b] .. flags
@@ -254,10 +258,11 @@ function C.git()
   local branch = vim.b.egit_branch
   if not branch or branch == '' then return end
   local stat = vim.b.egit_status
-  return '\u{e0a0} ' .. branch .. ((stat and stat ~= '+0 ~0 -0') and (' ' .. stat) or ''), 'EuiAlt'
+  return (U.nerd and '\u{e0a0} ' or '') .. branch .. ((stat and stat ~= '+0 ~0 -0') and (' ' .. stat) or ''), 'EuiAlt'
 end
 
 function C.file()
+  if vim.bo.filetype == 'epick' then return vim.b.epick_title or 'Epick' end
   local name = vim.fn.expand('%:~:.')
   if name == '' then name = '[No Name]' end
   if #name > 45 then name = vim.fn.pathshorten(name) end
@@ -268,8 +273,10 @@ end
 function C.diagnostics()
   local c = vim.diagnostic.count(0)
   local out = {}
-  for i, label in ipairs({ 'E', 'W', 'I', 'H' }) do if c[i] then out[#out + 1] = label .. c[i] end end
-  return table.concat(out, ' '), c[1] and 'DiagnosticError' or 'DiagnosticWarn'
+  for i, name in ipairs({ 'Error', 'Warn', 'Info', 'Hint' }) do
+    if c[i] then out[#out + 1] = ('%%#EuiDiag%s#%s %d'):format(name, U.diag(i), c[i]) end
+  end
+  if #out > 0 then return table.concat(out, ' '), 'StatusLine', 'raw' end
 end
 
 function C.context()
@@ -316,7 +323,8 @@ end
 
 local separators = { round = { '\u{e0b6}', '\u{e0b4}' }, slant = { '\u{e0ba}', '\u{e0bc}' }, block = { '', '' }, plain = { '', '' } }
 
-local function segment(text, hl)
+local function segment(text, hl, raw)
+  if raw then return (' %s%%#StatusLine# '):format(text) end
   local style = U.nerd and cfg.statusline.style or (cfg.statusline.style == 'plain' and 'plain' or 'block')
   text = esc(text)
   if not hl or style == 'plain' or not (hl:match('^EuiMode') or hl == 'EuiAlt') then
@@ -327,13 +335,19 @@ local function segment(text, hl)
 end
 
 function M.statusline()
+  -- a hidden filetype can still own a separator line between stacked windows
+  local owner = vim.g.statusline_winid
+  if owner and api.nvim_win_is_valid(owner)
+      and vim.list_contains(cfg.hide_statusline, vim.bo[api.nvim_win_get_buf(owner)].filetype) then
+    return '%#WinSeparator#'
+  end
   local function side(list)
     local out = {}
     for _, name in ipairs(list) do
       local fn = type(name) == 'function' and name or cfg.statusline.components[name] or C[name]
       if fn then
-        local ok, text, hl = pcall(fn)
-        if ok and text and text ~= '' then out[#out + 1] = segment(text, hl) end
+        local ok, text, hl, raw = pcall(fn)
+        if ok and text and text ~= '' then out[#out + 1] = segment(text, hl, raw == 'raw') end
       end
     end
     return table.concat(out)
@@ -344,7 +358,7 @@ end
 local function branch(buf)
   if not api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype ~= '' then return end
   local name = api.nvim_buf_get_name(buf)
-  local dir = name ~= '' and fs.dirname(name) or uv.cwd()
+  local dir = name ~= '' and fs.dirname(name) or U.cwd()
   local root = fs.root(dir, '.git')
   if not root then
     vim.b[buf].egit_branch = nil
@@ -385,6 +399,24 @@ local function colors()
   api.nvim_set_hl(0, 'EuiAltSep', { fg = alt, bg = bar, default = true })
 end
 
+-- visibility ----------------------------------------------------------------
+local shown = {}
+
+--- Show or hide the bars according to the focused window. Floats change nothing.
+function M.update_bars()
+  local win = api.nvim_get_current_win()
+  if api.nvim_win_get_config(win).relative ~= '' then return end
+  local ft = vim.bo[api.nvim_win_get_buf(win)].filetype
+  if cfg.statusline.enabled then
+    local value = vim.list_contains(cfg.hide_statusline, ft) and 0 or shown.laststatus
+    if vim.o.laststatus ~= value then vim.o.laststatus = value end
+  end
+  if cfg.bufferline.enabled then
+    local value = vim.list_contains(cfg.hide_bufferline, ft) and 0 or 2
+    if vim.o.showtabline ~= value then vim.o.showtabline = value end
+  end
+end
+
 -- input / select / notify -----------------------------------------------------
 function M.input(opts, on_confirm)
   opts = opts or {}
@@ -399,7 +431,7 @@ function M.input(opts, on_confirm)
   local win = api.nvim_open_win(buf, true, {
     relative = 'editor',
     style = 'minimal',
-    border = 'rounded',
+    border = U.border,
     width = width,
     height = 1,
     row = math.floor(vim.o.lines / 3),
@@ -452,7 +484,7 @@ function M.select(items, opts, on_choice)
   local lwin = api.nvim_open_win(list, false, {
     relative = 'editor',
     style = 'minimal',
-    border = 'rounded',
+    border = U.border,
     width = width,
     height = height,
     row = row + 3,
@@ -461,7 +493,7 @@ function M.select(items, opts, on_choice)
   local iwin = api.nvim_open_win(input, true, {
     relative = 'editor',
     style = 'minimal',
-    border = 'rounded',
+    border = U.border,
     width = width,
     height = 1,
     row = row,
@@ -491,7 +523,13 @@ function M.select(items, opts, on_choice)
     local q = api.nvim_buf_get_lines(input, 0, 1, false)[1] or ''
     if q == query then return end
     query, sel = q, 1
-    shown = q == '' and entries or vim.fn.matchfuzzypos(entries, q, { key = 'text' })[1]
+    if q == '' then
+      shown = entries
+    else
+      -- match on plain copies so the caller's own values are returned untouched
+      local plain = vim.tbl_map(function(x) return { text = x.text, idx = x.idx } end, entries)
+      shown = vim.tbl_map(function(m) return entries[m.idx] end, vim.fn.matchfuzzypos(plain, q, { key = 'text' })[1])
+    end
     draw()
   end
   local function move(step)
@@ -563,7 +601,7 @@ function M.notify(msg, level, opts)
       width = width,
       height = height,
       style = 'minimal',
-      border = 'rounded',
+      border = U.border,
       focusable = false,
       zindex = 200,
       noautocmd = true
@@ -645,10 +683,8 @@ function M.toggles()
       indent_guides()
       if not guides then vim.wo[0][0].list = false end
     end, function() return guides end },
-    { 'zen mode', M.zen, function()
-      return zen ~= nil and
-          api.nvim_win_is_valid(zen)
-    end },
+    { 'zen mode',    M.zen,                                                                 function() return zen ~= nil and
+      api.nvim_win_is_valid(zen) end },
     { 'light background', function() vim.o.background = vim.o.background == 'dark' and 'light' or 'dark' end,
       function() return vim.o.background == 'light' end },
   }
@@ -677,10 +713,8 @@ end
 local function keymaps()
   local maps = {
     { ']b',         function() M.cycle(vim.v.count1) end, 'next buffer' }, { '[b', function() M.cycle(-vim.v.count1) end, 'previous buffer' },
-    { '<leader>bd', function() M.close() end,             'close buffer' }, { '<leader>bo', function()
-    M.close_many(
-      'others')
-  end, 'close others' },
+    { '<leader>bd', function() M.close() end,             'close buffer' }, { '<leader>bo', function() M.close_many(
+    'others') end, 'close others' },
     { '<leader>bh', function() M.close_many('left') end, 'close left' }, { '<leader>bl', function() M.close_many('right') end, 'close right' },
     { '<leader>bp', function() M.pin() end,              'pin' }, { '<leader>bj', M.pick, 'pick' }, { '<leader>bb', M.buffer_list, 'list' },
     { '<leader>b<', function() M.move(-1) end, 'move left' }, { '<leader>b>', function() M.move(1) end, 'move right' },
@@ -694,11 +728,26 @@ end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   -- lists replace the defaults instead of merging into them
+  for _, key in ipairs({ 'hide_statusline', 'hide_bufferline' }) do
+    if opts and opts[key] then cfg[key] = opts[key] end
+  end
   for _, side in ipairs({ 'left', 'right' }) do
     local user = opts and opts.statusline and opts.statusline[side]
     if user then cfg.statusline[side] = user end
   end
-  U.links({ EuiBuf = 'TabLine', EuiBufActive = 'TabLineSel', EuiOffset = 'Title' })
+  U.links({
+    EuiBuf = 'TabLine',
+    EuiBufActive = 'TabLineSel',
+    EuiOffset = 'EpackSection',
+    EuiDiagError = 'DiagnosticError',
+    EuiDiagWarn = 'DiagnosticWarn',
+    EuiDiagInfo = 'DiagnosticInfo',
+    EuiDiagHint = 'DiagnosticHint',
+    EuiBufError = 'DiagnosticError',
+    EuiBufWarn = 'DiagnosticWarn',
+    EuiBufErrorActive = 'DiagnosticError',
+    EuiBufWarnActive = 'DiagnosticWarn'
+  })
   colors()
   local group = api.nvim_create_augroup('eui', { clear = true })
   api.nvim_create_autocmd('ColorScheme', { group = group, callback = colors })
@@ -724,6 +773,12 @@ function M.setup(opts)
     })
     branch(api.nvim_get_current_buf())
   end
+  shown.laststatus = cfg.statusline.global and 3 or 2
+  api.nvim_create_autocmd({ 'WinEnter', 'BufEnter', 'BufWinEnter', 'FileType', 'WinClosed' }, {
+    group = group,
+    callback = function() vim.schedule(M.update_bars) end
+  })
+  M.update_bars()
   if cfg.input then vim.ui.input = M.input end
   if cfg.select then vim.ui.select = M.select end
   if cfg.notify then vim.notify = M.notify end
@@ -734,10 +789,11 @@ function M.setup(opts)
     api.nvim_create_autocmd('OptionSet',
       { group = group, pattern = { 'shiftwidth', 'tabstop' }, callback = indent_guides })
   end
-  if cfg.yank_highlight then
-    api.nvim_create_autocmd('TextYankPost', { group = group, callback = function() vim.hl.hl_op() end })
+  local auto = vim.g.epack_eauto or {} -- Eauto does these two when it is on
+  if cfg.yank_highlight and not auto.yank then
+    api.nvim_create_autocmd('TextYankPost', { group = group, callback = function() vim.hl.on_yank() end })
   end
-  if cfg.restore_cursor then
+  if cfg.restore_cursor and not auto.cursor then
     api.nvim_create_autocmd('BufReadPost', {
       group = group,
       callback = function(ev)
@@ -756,17 +812,12 @@ function M.setup(opts)
   end
   if cfg.keys then keymaps() end
   api.nvim_create_user_command('Eui', function(a)
-      local f = ({ toggles = M.toggles, zen = M.zen, messages = M.messages, buffers = M.buffer_list,
-        pick = M.pick, pin = M.pin, close = M.close, colors = M.colorschemes })[a.args]
-      ; (f or M.toggles)()
-    end,
-    {
-      nargs = '?',
-      complete = function()
-        return { 'toggles', 'zen', 'messages', 'buffers', 'pick', 'pin', 'close',
-          'colors' }
-      end
-    })
+    local f = ({ toggles = M.toggles, zen = M.zen, messages = M.messages, buffers = M.buffer_list,
+      pick = M.pick, pin = M.pin, close = M.close, colors = M.colorschemes })[a.args]
+    ; (f or M.toggles)()
+  end,
+    { nargs = '?', complete = function() return { 'toggles', 'zen', 'messages', 'buffers', 'pick', 'pin', 'close',
+        'colors' } end })
 end
 
 return M

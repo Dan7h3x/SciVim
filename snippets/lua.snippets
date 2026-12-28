@@ -1,0 +1,137 @@
+snippet lv Local variable
+	local ${1:name} = $0
+snippet fn Local function
+	local function ${1:name}(${2})
+		$0
+	end
+snippet fun Anonymous function
+	function(${1})
+		$0
+	end
+snippet mf Module function
+	function ${1:M}.${2:name}(${3})
+		$0
+	end
+snippet method Method with self
+	function ${1:Object}:${2:name}(${3})
+		$0
+	end
+snippet if If
+	if ${1:condition} then
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet ife If else
+	if ${1:condition} then
+		${2}
+	else
+		$0
+	end
+snippet eli Elseif
+	elseif ${1:condition} then
+		$0
+snippet ifn If nil
+	if ${1:value} == nil then
+		$0
+	end
+snippet for Numeric for
+	for ${1:i} = ${2:1}, ${3:n} do
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet fori Iterate list
+	for ${1:i}, ${2:v} in ipairs(${3:list}) do
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet forp Iterate table
+	for ${1:k}, ${2:v} in pairs(${3:tbl}) do
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet wh While
+	while ${1:condition} do
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet rep Repeat until
+	repeat
+		${0:$TM_SELECTED_TEXT}
+	until ${1:condition}
+snippet do Do block
+	do
+		${0:$TM_SELECTED_TEXT}
+	end
+snippet req Require
+	local ${1:mod} = require('${2:$1}')
+snippet preq Protected require
+	local ok, ${1:mod} = pcall(require, '${2:$1}')
+	if not ok then
+		${0:return}
+	end
+snippet pcall Protected call
+	local ok, ${1:result} = pcall(function()
+		${0:$TM_SELECTED_TEXT}
+	end)
+snippet mod Module skeleton
+	local M = {}
+
+	$0
+
+	return M
+snippet class Metatable class
+	local ${1:Name} = {}
+	$1.__index = $1
+
+	function $1.new(${2})
+		local self = setmetatable({}, $1)
+		$0
+		return self
+	end
+snippet t Table
+	local ${1:t} = {
+		$0
+	}
+snippet ins Table insert
+	table.insert(${1:list}, ${0:value})
+snippet cc Table concat
+	table.concat(${1:list}, '${2:, }')
+snippet sf String format
+	string.format('${1:%s}', ${0})
+snippet pr Print
+	print(${0})
+snippet pi Print inspect
+	print(vim.inspect(${0}))
+snippet err Raise error
+	error(('${1:message}: %s'):format(${2:value}))
+snippet as Assert
+	assert(${1:condition}, '${2:message}')
+snippet ret Return
+	return ${0}
+snippet doc LuaLS doc comment
+	--- ${1:Description}
+	---@param ${2:name} ${3:string}
+	---@return ${0:any}
+snippet cls LuaLS class
+	---@class ${1:Name}
+	---@field ${2:key} ${0:string}
+snippet map Keymap
+	vim.keymap.set('${1:n}', '${2:lhs}', ${3:rhs}, { desc = '${0}' })
+snippet au Autocommand
+	vim.api.nvim_create_autocmd('${1:BufWritePre}', {
+		group = vim.api.nvim_create_augroup('${2:group}', { clear = true }),
+		callback = function(ev)
+			$0
+		end,
+	})
+snippet cmd User command
+	vim.api.nvim_create_user_command('${1:Name}', function(opts)
+		$0
+	end, { nargs = '${2:*}' })
+snippet opt Set option
+	vim.opt.${1:name} = ${0:value}
+snippet sched Schedule
+	vim.schedule(function()
+		${0:$TM_SELECTED_TEXT}
+	end)
+snippet desc Test block
+	describe('${1:subject}', function()
+		it('${2:does something}', function()
+			$0
+		end)
+	end)

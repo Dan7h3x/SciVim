@@ -14,7 +14,15 @@ M.registry = {
   typescript = gh(T .. 'typescript', { location = 'typescript', inherits = 'ecma', requires = 'javascript' }),
   tsx = gh(T .. 'typescript', { location = 'tsx', inherits = 'typescript,jsx', requires = 'typescript' }),
   toml = gh(G .. 'toml'), yaml = gh(G .. 'yaml'), zig = gh(G .. 'zig'), make = gh(G .. 'make'),
+  scheme = gh('6cdh/tree-sitter-scheme'), racket = gh('6cdh/tree-sitter-racket'),
+  commonlisp = gh(G .. 'commonlisp'), clojure = gh('sogaiu/tree-sitter-clojure'),
+  janet_simple = gh('sogaiu/tree-sitter-janet-simple'), fennel = gh('alexmozaidze/tree-sitter-fennel'),
 }
+
+M.aliases = { janet = 'janet_simple', lisp = 'commonlisp', common_lisp = 'commonlisp' }
+local filetypes = { commonlisp = 'lisp', janet_simple = 'janet' }
+local lisps = { scheme = true, racket = true, commonlisp = true, clojure = true, janet_simple = true, fennel = true }
+local lisp_query = require('epack.lisp')
 
 local defaults = {
   parsers = {},          -- extra/override registry entries: name = { url=, rev=, location=, inherits= }
@@ -61,6 +69,14 @@ end
 
 local function install_queries(lang, repo, spec)
   local skipped = {}
+  if lisp_query[lang] then
+    if pcall(ts.query.parse, lang, lisp_query[lang]) then
+      write_query(lang, 'highlights', lisp_query[lang])
+    else
+      skipped[1] = 'highlights'
+    end
+    return skipped
+  end
   local dirs = { fs.joinpath(repo, 'queries', lang), fs.joinpath(repo, 'queries') }
   if spec.location then table.insert(dirs, 2, fs.joinpath(repo, spec.location, 'queries')) end
   for _, name in ipairs({ 'highlights', 'injections', 'locals', 'folds', 'indents' }) do
@@ -96,6 +112,7 @@ end
 local pending = {} -- lang -> callbacks waiting for the running install
 --- Clone, compile and install one parser. done(ok) is optional.
 function M.install(lang, done)
+  lang = M.aliases[lang] or lang
   local spec = M.registry[lang]
   if pending[lang] then
     table.insert(pending[lang], done)
@@ -172,6 +189,7 @@ function M.install(lang, done)
 end
 
 function M.uninstall(lang)
+  lang = M.aliases[lang] or lang
   local had = uv.fs_unlink(parser_path(lang))
   vim.fn.delete(fs.joinpath(site(), 'queries', lang), 'rf')
   notify(had and (lang .. ' removed (restart to unload)') or (lang .. ' was not installed by Esitter'))
@@ -246,6 +264,53 @@ local function walk(node, fn)
   end
 end
 
+local lisp_lists = set({ 'list', 'list_lit', 'par_tup_lit' })
+local lisp_forms = set({ 'list', 'list_lit', 'par_tup_lit', 'sqr_tup_lit', 'vec_lit', 'map_lit', 'struct_lit',
+  'tbl_lit', 'sqr_arr_lit', 'par_arr_lit', 'vector', 'sequence', 'table', 'let_form', 'fn_form', 'lambda_form',
+  'macro_form', 'if_form', 'each_form', 'for_form', 'local_form', 'var_form', 'set_form', 'match_form', 'case_form' })
+
+--- Lisp definitions are ordinary lists, so look at the head symbol.
+local function lisp_match(node, kind, buf)
+  local t = node:type()
+  if kind == 'form' then return lisp_forms[t] == true end
+  if kind == 'function' and (t == 'defun' or t == 'fn_form' or t == 'lambda_form' or t == 'macro_form') then return true end
+  if not lisp_lists[t] then return false end
+  local head = node:named_child(0)
+  if not head or head:named_child_count() > 2 then return false end
+  local word = ts.get_node_text(head, buf)
+  if kind == 'function' then
+    return word == 'fn' or word == 'lambda' or word:match('^def[%w%-]*$') ~= nil
+      and not word:match('^def[%w%-]*class') and not word:match('struct') and not word:match('record')
+  end
+  if kind == 'class' then
+    return word:match('^defclass') ~= nil or word:match('struct') ~= nil or word:match('record') ~= nil
+      or word == 'deftype' or word == 'defprotocol'
+  end
+  return false
+end
+
+local queries = {} -- [lang][kind] = query, or false when the grammar has none of those nodes
+
+local function node_query(lang, kind)
+  local per = queries[lang] or {}
+  queries[lang] = per
+  if per[kind] ~= nil then return per[kind] end
+  local ok, info = pcall(ts.language.inspect, lang)
+  local patterns = {}
+  if ok then
+    local types = vim.tbl_keys(kind == 'parameter' and list_types or M.kinds[kind] or {})
+    table.sort(types)
+    for _, t in ipairs(types) do
+      if info.symbols[t] then
+        patterns[#patterns + 1] = kind == 'parameter' and ('(' .. t .. ' (_) @n)') or ('(' .. t .. ') @n')
+      end
+    end
+  end
+  local good, query = pcall(ts.query.parse, lang, table.concat(patterns, '\n'))
+  per[kind] = #patterns > 0 and good and query or false
+  return per[kind]
+end
+
 local cache = {}
 --- All nodes of a kind in the buffer, in document order.
 function M.nodes(kind, buf)
@@ -258,17 +323,35 @@ function M.nodes(kind, buf)
   if c[kind] then return c[kind] end
   parser:parse(true)
   local out = {}
-  parser:for_each_tree(function(tree)
+  local lisp = lisps[parser:lang()]
+  parser:for_each_tree(function(tree, ltree)
+    if not lisp then
+      local query = node_query(ltree:lang(), kind)
+      if not query then return end
+      for _, node in query:iter_captures(tree:root(), buf) do
+        if kind == 'parameter' then
+          if not M.kinds.comment[node:type()] then out[#out + 1] = node end
+        -- a bare `struct x` type reference is not a definition
+        elseif not (node:type() == 'struct_specifier' and #node:field('body') == 0) then
+          out[#out + 1] = node
+        end
+      end
+      return
+    end
     walk(tree:root(), function(node)
-      if kind == 'parameter' then
+      if lisp and (kind == 'function' or kind == 'class' or kind == 'form') then
+        -- a commonlisp defun sits inside its own list: keep the outer list only
+        local inner = node:type() == 'defun' and node:parent() and lisp_lists[node:parent():type()]
+        local wraps = lisp_lists[node:type()] and node:named_child(0) and node:named_child(0):type() == 'defun'
+        if (wraps and kind == 'function') or (not inner and lisp_match(node, kind, buf)) then out[#out + 1] = node end
+      elseif kind == 'parameter' then
         if list_types[node:type()] then
           for child in node:iter_children() do
             if child:named() and not M.kinds.comment[child:type()] then out[#out + 1] = child end
           end
         end
-      elseif M.kinds[kind][node:type()] then
-        -- a bare `struct x` type reference is not a definition
-        if not (node:type() == 'struct_specifier' and #node:field('body') == 0) then out[#out + 1] = node end
+      elseif kind ~= 'form' and M.kinds[kind][node:type()] then
+        out[#out + 1] = node
       end
     end)
   end)
@@ -335,6 +418,11 @@ function M.goto_node(kind, forward, to_end)
 end
 
 local function inner_range(node, kind)
+  if kind == 'form' then
+    local sr, sc, er, ec = node:range()
+    local first = api.nvim_buf_get_text(0, sr, sc, sr, sc + 1, {})[1]
+    return sr, sc + (first == '@' and 2 or 1), er, ec - 1
+  end
   if kind == 'parameter' then return node:range() end
   local body = node:field('body')[1] or node:field('consequence')[1]
   if not body then
@@ -669,6 +757,16 @@ end
 
 -- context, breadcrumbs, outline ---------------------------------------------
 local function node_name(node)
+  if lisp_lists[node:type()] then
+    local second = node:named_child(1)
+    if node:named_child(0) and node:named_child(0):type() == 'defun' then
+      second = node:named_child(0):named_child(0)
+      second = second and second:field('function_name')[1]
+    end
+    if not second then return nil end
+    if second:named_child_count() > 0 and lisp_lists[second:type()] then second = second:named_child(0) end
+    return (ts.get_node_text(second, 0):match('^[^\n]*'))
+  end
   local target = node:field('name')[1] or node:field('declarator')[1] or node:field('type')[1]
   while target and target:field('declarator')[1] do target = target:field('declarator')[1] end
   if not target then return nil end
@@ -679,9 +777,17 @@ local function ancestors()
   local out = {}
   local ok, node = pcall(node_at_cursor)
   if not ok then return out end
+  local parser = node and get_parser()
+  if not parser then return out end
   while node do
     local t = node:type()
-    if M.kinds['function'][t] or M.kinds.class[t] then table.insert(out, 1, node) end
+    local lisp = lisps[parser:lang()]
+    if M.kinds['function'][t] or M.kinds.class[t]
+      or t == 'fn_form' or t == 'macro_form'
+      or (lisp and lisp_lists[t] and (lisp_match(node, 'function', 0) or lisp_match(node, 'class', 0)
+        or (node:named_child(0) and node:named_child(0):type() == 'defun'))) then
+      table.insert(out, 1, node)
+    end
     node = node:parent()
   end
   return out
@@ -762,7 +868,7 @@ end
 
 function M.start(buf)
   buf = buf or api.nvim_get_current_buf()
-  if vim.bo[buf].buftype ~= '' then return end
+  if vim.bo[buf].buftype ~= '' or vim.b[buf].large_file then return end
   local lang = lang_of(vim.bo[buf].filetype)
   if not lang then return end
   if cfg.highlight then pcall(ts.start, buf, lang) end
@@ -784,7 +890,7 @@ local function keymaps()
     U.map({ 'n', 'x', 'o' }, ']' .. key:upper(), function() M.goto_node(kind, true, true) end, { desc = 'Next ' .. kind .. ' end' })
     U.map({ 'n', 'x', 'o' }, '[' .. key:upper(), function() M.goto_node(kind, false, true) end, { desc = 'Previous ' .. kind .. ' end' })
   end
-  local objects = { f = 'function', c = 'class', a = 'parameter', l = 'loop', i = 'conditional', F = 'call', ['/'] = 'comment' }
+  local objects = { f = 'function', c = 'class', a = 'parameter', l = 'loop', i = 'conditional', F = 'call', ['/'] = 'comment', e = 'form' }
   for key, kind in pairs(objects) do
     U.map({ 'x', 'o' }, 'a' .. key, function() M.select(kind, false) end, { desc = 'a ' .. kind })
     U.map({ 'x', 'o' }, 'i' .. key, function() M.select(kind, true) end, { desc = 'inner ' .. kind })
@@ -809,6 +915,7 @@ function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   M.registry = vim.tbl_extend('force', M.registry, cfg.parsers)
   U.links({ EsitterContext = 'CursorLine' })
+  for lang, ft in pairs(filetypes) do ts.language.register(lang, ft) end
   if not vim.list_contains(vim.opt.runtimepath:get(), site()) then vim.opt.runtimepath:prepend(site()) end
   local group = api.nvim_create_augroup('esitter', { clear = true })
   api.nvim_create_autocmd('FileType', { group = group, callback = function(ev)
@@ -834,12 +941,12 @@ function M.setup(opts)
       (subs[sub or 'manager'] or M.manager)()
     end
   end, { nargs = '*', complete = function(_, line)
-    if line:match('install%s') or line:match('update%s') then return vim.tbl_keys(M.registry) end
+    if line:match('install%s') or line:match('update%s') then return vim.list_extend(vim.tbl_keys(M.registry), vim.tbl_keys(M.aliases)) end
     return vim.list_extend({ 'install', 'update', 'uninstall' }, vim.tbl_keys(subs))
   end })
 
   for _, lang in ipairs(cfg.ensure_installed) do
-    if not M.has_parser(lang) then M.install(lang) end
+    if not M.has_parser(M.aliases[lang] or lang) then M.install(lang) end
   end
   for _, b in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(b) then M.start(b) end

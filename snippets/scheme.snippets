@@ -1,0 +1,43 @@
+snippet def Define function
+	(define (${1:name} ${2})
+		${0})
+snippet defv Define value
+	(define ${1:name} ${0})
+snippet lam Lambda
+	(lambda (${1:x})
+		${0})
+snippet let Let
+	(let ((${1:name} ${2:value}))
+		${0:$TM_SELECTED_TEXT})
+snippet letr Letrec
+	(letrec ((${1:name} ${2:value}))
+		${0})
+snippet if If
+	(if ${1:test}
+		${2:then}
+		${0:else})
+snippet cond Cond
+	(cond
+		((${1:test}) ${2:result})
+		(else ${0}))
+snippet case Case
+	(case ${1:value}
+		((${2:a}) ${3})
+		(else ${0}))
+snippet rec Record type
+	(define-record-type ${1:point}
+		(make-$1 ${2:x})
+		$1?
+		($2 $1-$2))
+snippet syn Syntax rule
+	(define-syntax ${1:name}
+		(syntax-rules ()
+			((_ ${2:x}) ${0})))
+snippet loop Named let
+	(let ${1:loop} ((${2:i} 0))
+		(when (< $2 ${3:10})
+			${0}
+			($1 (+ $2 1))))
+snippet disp Display
+	(display ${0})
+	(newline)

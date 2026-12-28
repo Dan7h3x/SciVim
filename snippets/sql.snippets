@@ -1,0 +1,52 @@
+snippet sel Select
+	SELECT ${1:*}
+	FROM ${2:table}
+	WHERE ${0:condition};
+snippet selc Count
+	SELECT COUNT(*) FROM ${0:table};
+snippet ins Insert
+	INSERT INTO ${1:table} (${2:columns})
+	VALUES (${0:values});
+snippet upd Update
+	UPDATE ${1:table}
+	SET ${2:column} = ${3:value}
+	WHERE ${0:condition};
+snippet del Delete
+	DELETE FROM ${1:table}
+	WHERE ${0:condition};
+snippet ct Create table
+	CREATE TABLE IF NOT EXISTS ${1:name} (
+		id INTEGER PRIMARY KEY,
+		${2:column} ${3:TEXT} NOT NULL,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+snippet alter Add column
+	ALTER TABLE ${1:table} ADD COLUMN ${2:name} ${0:TEXT};
+snippet idx Index
+	CREATE INDEX ${1:idx_name} ON ${2:table} (${0:column});
+snippet join Inner join
+	INNER JOIN ${1:other} ON $1.${2:id} = ${0}
+snippet lj Left join
+	LEFT JOIN ${1:other} ON $1.${2:id} = ${0}
+snippet grp Group by
+	GROUP BY ${1:column}
+	HAVING ${0:COUNT(*) > 1}
+snippet ord Order and limit
+	ORDER BY ${1:column} ${2|ASC,DESC|}
+	LIMIT ${0:10};
+snippet cte Common table expression
+	WITH ${1:name} AS (
+		${2:SELECT 1}
+	)
+	SELECT * FROM $1;
+snippet case Case expression
+	CASE
+		WHEN ${1:condition} THEN ${2:result}
+		ELSE ${0:NULL}
+	END
+snippet win Window function
+	${1:ROW_NUMBER()} OVER (PARTITION BY ${2:column} ORDER BY ${0:column})
+snippet tx Transaction
+	BEGIN;
+	${0:$TM_SELECTED_TEXT}
+	COMMIT;

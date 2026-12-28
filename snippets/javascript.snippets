@@ -1,0 +1,157 @@
+snippet c Const
+	const ${1:name} = ${0};
+snippet l Let
+	let ${1:name} = ${0};
+snippet fn Function
+	function ${1:name}(${2}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet afn Async function
+	async function ${1:name}(${2}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet af Arrow function
+	const ${1:name} = (${2}) => {
+		$0
+	};
+snippet aaf Async arrow
+	const ${1:name} = async (${2}) => {
+		$0
+	};
+snippet cb Inline arrow
+	(${1}) => ${0}
+snippet if If
+	if (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet ife If else
+	if (${1:condition}) {
+		${2}
+	} else {
+		$0
+	}
+snippet ei Else if
+	else if (${1:condition}) {
+		$0
+	}
+snippet ter Ternary
+	${1:condition} ? ${2:a} : ${0:b}
+snippet for For loop
+	for (let ${1:i} = 0; $1 < ${2:n}; $1++) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet forof For of
+	for (const ${1:item} of ${2:items}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet forin For in
+	for (const ${1:key} in ${2:object}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet wh While
+	while (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sw Switch
+	switch (${1:value}) {
+		case ${2:a}:
+			$0
+			break;
+		default:
+			break;
+	}
+snippet try Try catch
+	try {
+		${1:$TM_SELECTED_TEXT}
+	} catch (${2:error}) {
+		console.error($2);$0
+	}
+snippet thr Throw
+	throw new ${1:Error}('${0}');
+snippet class Class
+	class ${1:$CLASS_NAME} {
+		constructor(${2}) {
+			$0
+		}
+	}
+snippet ext Subclass
+	class ${1:Child} extends ${2:Parent} {
+		constructor(${3}) {
+			super($3);
+			$0
+		}
+	}
+snippet log Console log
+	console.log(${0});
+snippet logv Log a variable
+	console.log('${1:value}:', $1);
+snippet cerr Console error
+	console.error(${0});
+snippet tbl Console table
+	console.table(${0});
+snippet imp Import default
+	import ${2:name} from '${1:module}';
+snippet impn Named import
+	import { ${2:name} } from '${1:module}';
+snippet exp Export
+	export ${0};
+snippet expd Export default
+	export default ${0};
+snippet req Require
+	const ${2:name} = require('${1:module}');
+snippet map Array map
+	.map((${1:x}) => ${0})
+snippet filter Array filter
+	.filter((${1:x}) => ${0})
+snippet reduce Array reduce
+	.reduce((${1:acc}, ${2:x}) => ${3:acc}, ${0:initial})
+snippet each Array forEach
+	.forEach((${1:x}) => {
+		$0
+	});
+snippet prom New promise
+	new Promise((resolve, reject) => {
+		$0
+	});
+snippet pall Promise all
+	await Promise.all([${0}]);
+snippet fetch Fetch JSON
+	const ${1:res} = await fetch(${2:url});
+	if (!$1.ok) throw new Error(`HTTP \${$1.status}`);
+	const ${3:data} = await $1.json();
+snippet to Set timeout
+	setTimeout(() => {
+		$0
+	}, ${1:1000});
+snippet si Set interval
+	setInterval(() => {
+		$0
+	}, ${1:1000});
+snippet ael Event listener
+	${1:element}.addEventListener('${2:click}', (${3:event}) => {
+		$0
+	});
+snippet qs Query selector
+	document.querySelector('${0}')
+snippet qsa Query all
+	document.querySelectorAll('${0}')
+snippet js JSON stringify
+	JSON.stringify(${1:value}, null, 2)
+snippet desc Test suite
+	describe('${1:subject}', () => {
+		it('${2:should work}', () => {
+			$0
+		});
+	});
+snippet it Test case
+	it('${1:should work}', async () => {
+		$0
+	});
+snippet exp= Expectation
+	expect(${1:actual}).toEqual(${0:expected});
+snippet doc JSDoc
+	/**
+	 * ${1:Description}
+	 * @param {${2:string}} ${3:name}
+	 * @returns {${4:void}}
+	 */

@@ -1,0 +1,106 @@
+snippet main Main function
+	int main(int argc, char **argv) {
+		$0
+		return 0;
+	}
+snippet inc System include
+	#include <${0:stdio.h}>
+snippet incl Local include
+	#include "${0}.h"
+snippet std Common headers
+	#include <stdio.h>
+	#include <stdlib.h>
+	#include <string.h>
+snippet def Define
+	#define ${1:NAME} ${0}
+snippet ifndef Ifndef block
+	#ifndef ${1:NAME}
+	#define $1
+	${0:$TM_SELECTED_TEXT}
+	#endif
+snippet once Pragma once
+	#pragma once
+snippet fn Function
+	${1:void} ${2:name}(${3:void}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sfn Static function
+	static ${1:void} ${2:name}(${3:void}) {
+		$0
+	}
+snippet if If
+	if (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet ife If else
+	if (${1:condition}) {
+		${2}
+	} else {
+		$0
+	}
+snippet for For loop
+	for (size_t ${1:i} = 0; $1 < ${2:n}; $1++) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet forr Reverse loop
+	for (size_t ${1:i} = ${2:n}; $1-- > 0;) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet wh While
+	while (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet do Do while
+	do {
+		${0:$TM_SELECTED_TEXT}
+	} while (${1:condition});
+snippet sw Switch
+	switch (${1:value}) {
+	case ${2:0}:
+		$0
+		break;
+	default:
+		break;
+	}
+snippet st Typedef struct
+	typedef struct {
+		$0
+	} ${1:Name};
+snippet enum Typedef enum
+	typedef enum {
+		${0}
+	} ${1:Name};
+snippet union Union
+	union ${1:Name} {
+		$0
+	};
+snippet pf Printf
+	printf("${1:%d}\n"${0});
+snippet ef Print to stderr
+	fprintf(stderr, "${1:error}\n"${0});
+snippet malloc Checked malloc
+	${1:int} *${2:ptr} = malloc(${3:n} * sizeof *$2);
+	if ($2 == NULL) {
+		${0:return 1;}
+	}
+snippet free Free and clear
+	free(${1:ptr});
+	$1 = NULL;
+snippet fopen Open a file
+	FILE *${1:fp} = fopen(${2:path}, "${3|r,w,a,rb,wb|}");
+	if ($1 == NULL) {
+		perror("fopen");
+		${0:return 1;}
+	}
+	fclose($1);
+snippet ass Assert
+	assert(${0:condition});
+snippet guard Include guard
+	#ifndef ${1:HEADER}_H
+	#define $1_H
+
+	$0
+
+	#endif
+snippet com Block comment
+	/* ${0:$TM_SELECTED_TEXT} */

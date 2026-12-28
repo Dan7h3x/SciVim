@@ -1,0 +1,51 @@
+snippet std Import std
+	const std = @import("std");
+snippet main Main
+	pub fn main() !void {
+		$0
+	}
+snippet fn Function
+	fn ${1:name}(${2}) ${3:void} {
+		$0
+	}
+snippet pfn Public function
+	pub fn ${1:name}(${2}) !${3:void} {
+		$0
+	}
+snippet st Struct
+	const ${1:Name} = struct {
+		${2:field}: ${0:u32},
+	};
+snippet enum Enum
+	const ${1:Name} = enum {
+		${0},
+	};
+snippet if If
+	if (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet for For
+	for (${1:items}) |${2:item}| {
+		$0
+	}
+snippet wh While
+	while (${1:condition}) {
+		${0:$TM_SELECTED_TEXT}
+	}
+snippet sw Switch
+	switch (${1:value}) {
+		${2:a} => ${3:{\}},
+		else => ${0:{\}},
+	}
+snippet pr Debug print
+	std.debug.print("${1:{any\}}\n", .{${0}});
+snippet test Test
+	test "${1:name}" {
+		$0
+	}
+snippet alloc General allocator
+	var gpa: std.heap.GeneralPurposeAllocator(.{}) = .init;
+	defer _ = gpa.deinit();
+	const allocator = gpa.allocator();
+snippet def Defer
+	defer ${0};
