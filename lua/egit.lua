@@ -55,8 +55,11 @@ local function compute(buf)
   local total = api.nvim_buf_line_count(buf)
   local function sign(lnum, kind)
     if lnum < 1 or lnum > total then return end
-    api.nvim_buf_set_extmark(buf, ns, lnum - 1, 0, { sign_text = cfg.signs[kind],
-      sign_hl_group = 'Egit' .. kind:sub(1, 1):upper() .. kind:sub(2), priority = 6 })
+    api.nvim_buf_set_extmark(buf, ns, lnum - 1, 0, {
+      sign_text = cfg.signs[kind],
+      sign_hl_group = 'Egit' .. kind:sub(1, 1):upper() .. kind:sub(2),
+      priority = 6
+    })
   end
   local add, change, del = 0, 0, 0
   for _, h in ipairs(f.hunks) do
@@ -91,7 +94,8 @@ local function attach(buf, run)
   local top = run({ 'git', 'rev-parse', '--show-toplevel' }, dir)
   if stale() then return end
   if top.code ~= 0 then return detach() end
-  local tracked = run({ 'git', '-c', 'core.quotepath=false', 'ls-files', '--full-name', '--error-unmatch', '--', name }, dir)
+  local tracked = run({ 'git', '-c', 'core.quotepath=false', 'ls-files', '--full-name', '--error-unmatch', '--', name },
+    dir)
   if stale() then return end
   if tracked.code ~= 0 then return detach() end
   local root, rel = vim.trim(top.stdout), vim.trim(tracked.stdout)
@@ -164,9 +168,15 @@ function M.nav(step)
   local starts = vim.tbl_map(function(h) return math.max(h[3], 1) end, f.hunks)
   local target = step > 0 and starts[1] or starts[#starts]
   if step > 0 then
-    for _, s in ipairs(starts) do if s > row then target = s break end end
+    for _, s in ipairs(starts) do if s > row then
+        target = s
+        break
+      end end
   else
-    for i = #starts, 1, -1 do if starts[i] < row then target = starts[i] break end end
+    for i = #starts, 1, -1 do if starts[i] < row then
+        target = starts[i]
+        break
+      end end
   end
   api.nvim_win_set_cursor(0, { math.min(target, api.nvim_buf_line_count(buf)), 0 })
 end
@@ -234,7 +244,7 @@ local function show_blame()
   local time = tonumber(out:match('\nauthor%-time (%d+)'))
   local summary = out:match('\nsummary ([^\n]*)') or ''
   local text = out:match('^0+ ') and 'Not committed yet'
-    or ('%s, %s · %s'):format(author, time and os.date('%Y-%m-%d', time) or '', summary)
+      or ('%s, %s · %s'):format(author, time and os.date('%Y-%m-%d', time) or '', summary)
   api.nvim_buf_set_extmark(buf, ns_blame, row - 1, 0,
     { virt_text = { { '    ' .. text, 'Comment' } }, virt_text_pos = 'eol' })
 end
@@ -274,11 +284,15 @@ function M.blame()
     local hash = api.nvim_get_current_line():match('^%^?(%x+)')
     if hash and not hash:match('^0+$') then M.show(hash, top) end
   end, { buffer = buf })
-  api.nvim_create_autocmd('BufWipeout', { buffer = buf, once = true, callback = function()
-    if api.nvim_win_is_valid(src) then
-      vim.wo[src][0].scrollbind, vim.wo[src][0].cursorbind, vim.wo[src][0].wrap = false, false, wrap
+  api.nvim_create_autocmd('BufWipeout', {
+    buffer = buf,
+    once = true,
+    callback = function()
+      if api.nvim_win_is_valid(src) then
+        vim.wo[src][0].scrollbind, vim.wo[src][0].cursorbind, vim.wo[src][0].wrap = false, false, wrap
+      end
     end
-  end })
+  })
 end
 
 -- views ----------------------------------------------------------------------
@@ -317,9 +331,13 @@ function M.diff(rev)
   local win = api.nvim_open_win(buf, true, { split = 'left', win = src })
   vim.cmd('diffthis')
   U.map('n', 'q', '<cmd>close<cr>', { buffer = buf })
-  api.nvim_create_autocmd('BufWipeout', { buffer = buf, once = true, callback = function()
-    if api.nvim_win_is_valid(src) then api.nvim_win_call(src, function() vim.cmd('diffoff') end) end
-  end })
+  api.nvim_create_autocmd('BufWipeout', {
+    buffer = buf,
+    once = true,
+    callback = function()
+      if api.nvim_win_is_valid(src) then api.nvim_win_call(src, function() vim.cmd('diffoff') end) end
+    end
+  })
   return win
 end
 
@@ -374,20 +392,23 @@ function M.commit(amend, done)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = 'gitcommit'
   vim.bo[buf].modified = false
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
-    local msg = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
-    local args = { 'commit', '--cleanup=strip', '-F', '-' }
-    if amend then args[#args + 1] = '--amend' end
-    local ok, out, e = git(args, { cwd = top, stdin = msg, timeout = 120000 })
-    if not ok then return notify(vim.trim(e .. out), 4) end
-    vim.bo[buf].modified = false
-    notify(vim.trim(vim.split(out, '\n')[1]))
-    vim.schedule(function()
-      if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end
-      refresh_all()
-      if done then done() end
-    end)
-  end })
+  api.nvim_create_autocmd('BufWriteCmd', {
+    buffer = buf,
+    callback = function()
+      local msg = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
+      local args = { 'commit', '--cleanup=strip', '-F', '-' }
+      if amend then args[#args + 1] = '--amend' end
+      local ok, out, e = git(args, { cwd = top, stdin = msg, timeout = 120000 })
+      if not ok then return notify(vim.trim(e .. out), 4) end
+      vim.bo[buf].modified = false
+      notify(vim.trim(vim.split(out, '\n')[1]))
+      vim.schedule(function()
+        if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end
+        refresh_all()
+        if done then done() end
+      end)
+    end
+  })
 end
 
 -- status ----------------------------------------------------------------------
@@ -403,7 +424,10 @@ local function parse_status(top)
     elseif #p > 3 then
       local x, y, path = p:sub(1, 1), p:sub(2, 2), p:sub(4)
       local orig
-      if x == 'R' or x == 'C' or y == 'R' or y == 'C' then i = i + 1 orig = parts[i] end
+      if x == 'R' or x == 'C' or y == 'R' or y == 'C' then
+        i = i + 1
+        orig = parts[i]
+      end
       if x == '?' then
         table.insert(res.untracked, { path = path, code = '?' })
       elseif x == 'U' or y == 'U' or (x == y and (x == 'A' or x == 'D')) then
@@ -462,8 +486,10 @@ function M.refresh_status()
     if hash then api.nvim_buf_set_extmark(buf, ns, i - 1, 2, { end_col = 2 + #hash, hl_group = 'EgitHash' }) end
     local r = rows[i]
     if r and r.kind ~= 'commit' then
-      api.nvim_buf_set_extmark(buf, ns, i - 1, 2, { end_col = 3,
-        hl_group = r.kind == 'staged' and 'EgitAdd' or r.kind == 'conflict' and 'EgitDelete' or 'EgitChange' })
+      api.nvim_buf_set_extmark(buf, ns, i - 1, 2, {
+        end_col = 3,
+        hl_group = r.kind == 'staged' and 'EgitAdd' or r.kind == 'conflict' and 'EgitDelete' or 'EgitChange'
+      })
     end
   end
 end
@@ -526,8 +552,16 @@ function M.status()
   map('u', function() act('unstage') end, { 'n', 'x' })
   map('-', function() act('toggle') end, { 'n', 'x' })
   map('X', function() act('discard') end, { 'n', 'x' })
-  map('S', function() git({ 'add', '-A' }, { cwd = top }) refresh_all() M.refresh_status() end)
-  map('U', function() git({ 'reset', '-q' }, { cwd = top }) refresh_all() M.refresh_status() end)
+  map('S', function()
+    git({ 'add', '-A' }, { cwd = top })
+    refresh_all()
+    M.refresh_status()
+  end)
+  map('U', function()
+    git({ 'reset', '-q' }, { cwd = top })
+    refresh_all()
+    M.refresh_status()
+  end)
   map('<CR>', function()
     local r = status.rows[vim.fn.line('.')]
     if not r then return end
@@ -602,14 +636,22 @@ function M.resolve(which)
   local row = api.nvim_win_get_cursor(0)[1]
   local s, base, mid, e
   for i = row, 1, -1 do
-    if lines[i]:match('^<<<<<<<') then s = i break end
+    if lines[i]:match('^<<<<<<<') then
+      s = i
+      break
+    end
     if i < row and lines[i]:match('^>>>>>>>') then break end
   end
   if not s then return notify('no conflict here') end
   for i = s + 1, #lines do
-    if lines[i]:match('^|||||||') then base = i
-    elseif lines[i]:match('^=======') and not mid then mid = i
-    elseif lines[i]:match('^>>>>>>>') then e = i break end
+    if lines[i]:match('^|||||||') then
+      base = i
+    elseif lines[i]:match('^=======') and not mid then
+      mid = i
+    elseif lines[i]:match('^>>>>>>>') then
+      e = i
+      break
+    end
   end
   if not (mid and e) or row > e then return notify('no conflict here') end
   local out = {}
@@ -621,30 +663,53 @@ end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   blame_on = cfg.blame_line
-  U.links({ EgitAdd = 'Added', EgitChange = 'Changed', EgitDelete = 'Removed', EgitSection = 'EpackSection',
-    EgitBranch = 'Special', EgitHash = 'Constant' })
+  U.links({
+    EgitAdd = 'Added',
+    EgitChange = 'Changed',
+    EgitDelete = 'Removed',
+    EgitSection = 'EpackSection',
+    EgitBranch = 'Special',
+    EgitHash = 'Constant'
+  })
   local group = api.nvim_create_augroup('egit', { clear = true })
-  api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'FileChangedShellPost' }, { group = group,
-    callback = function(ev) vim.schedule(function() M.attach_async(ev.buf) end) end })
-  api.nvim_create_autocmd({ 'FocusGained', 'TermClose' }, { group = group,
-    callback = function() vim.schedule(refresh_all) end })
+  api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'FileChangedShellPost' }, {
+    group = group,
+    callback = function(ev) vim.schedule(function() M.attach_async(ev.buf) end) end
+  })
+  api.nvim_create_autocmd({ 'FocusGained', 'TermClose' }, {
+    group = group,
+    callback = function() vim.schedule(refresh_all) end
+  })
   local timer = assert(uv.new_timer())
-  api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, { group = group, callback = function(ev)
-    if files[ev.buf] then
-      timer:stop()
-      timer:start(150, 0, vim.schedule_wrap(function() compute(ev.buf) end))
+  api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
+    group = group,
+    callback = function(ev)
+      if files[ev.buf] then
+        timer:stop()
+        timer:start(150, 0, vim.schedule_wrap(function() compute(ev.buf) end))
+      end
     end
-  end })
-  api.nvim_create_autocmd('BufWipeout', { group = group, callback = function(ev) files[ev.buf], attaching[ev.buf] = nil, nil end })
+  })
+  api.nvim_create_autocmd('BufWipeout',
+    { group = group, callback = function(ev) files[ev.buf], attaching[ev.buf] = nil, nil end })
   api.nvim_create_autocmd('CursorHold', { group = group, callback = function() if blame_on then show_blame() end end })
-  api.nvim_create_autocmd('CursorMoved', { group = group,
-    callback = function(ev) api.nvim_buf_clear_namespace(ev.buf, ns_blame, 0, -1) end })
+  api.nvim_create_autocmd('CursorMoved', {
+    group = group,
+    callback = function(ev) api.nvim_buf_clear_namespace(ev.buf, ns_blame, 0, -1) end
+  })
 
   local subs = {
-    status = M.status, commit = function() M.commit(false) end, amend = function() M.commit(true) end,
-    log = function() M.log() end, filelog = function() M.log(true) end, blame = M.blame, diff = function() M.diff() end,
-    diffhead = function() M.diff('HEAD') end, branches = M.branches,
-    ours = function() M.resolve('ours') end, theirs = function() M.resolve('theirs') end,
+    status = M.status,
+    commit = function() M.commit(false) end,
+    amend = function() M.commit(true) end,
+    log = function() M.log() end,
+    filelog = function() M.log(true) end,
+    blame = M.blame,
+    diff = function() M.diff() end,
+    diffhead = function() M.diff('HEAD') end,
+    branches = M.branches,
+    ours = function() M.resolve('ours') end,
+    theirs = function() M.resolve('theirs') end,
     both = function() M.resolve('both') end,
   }
   api.nvim_create_user_command('Egit', function(a)
@@ -657,11 +722,11 @@ function M.setup(opts)
 
   if cfg.keys then
     local maps = {
-      { ']c', function() M.nav(1) end, 'next hunk' }, { '[c', function() M.nav(-1) end, 'previous hunk' },
-      { '<leader>gg', M.status, 'status' }, { '<leader>gs', M.stage_hunk, 'stage hunk' },
-      { '<leader>gr', M.reset_hunk, 'reset hunk' }, { '<leader>gp', M.preview_hunk, 'preview hunk' },
+      { ']c',         function() M.nav(1) end, 'next hunk' }, { '[c', function() M.nav(-1) end, 'previous hunk' },
+      { '<leader>gg', M.status,                'status' }, { '<leader>gs', M.stage_hunk, 'stage hunk' },
+      { '<leader>gr', M.reset_hunk,   'reset hunk' }, { '<leader>gp', M.preview_hunk, 'preview hunk' },
       { '<leader>gb', M.toggle_blame, 'line blame' }, { '<leader>gB', M.blame, 'file blame' },
-      { '<leader>gd', function() M.diff() end, 'diff' }, { '<leader>gl', function() M.log() end, 'log' },
+      { '<leader>gd', function() M.diff() end,    'diff' }, { '<leader>gl', function() M.log() end, 'log' },
       { '<leader>gL', function() M.log(true) end, 'file log' }, { '<leader>gc', function() M.commit(false) end, 'commit' },
     }
     for _, m in ipairs(maps) do U.map('n', m[1], m[2], { desc = 'Egit: ' .. m[3] }) end

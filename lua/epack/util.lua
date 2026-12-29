@@ -13,6 +13,12 @@ end
 
 M.border = 'rounded' -- one border style for every float
 
+--- Package caches, build output and virtualenvs: never worth listing.
+M.ignore = { '.git', 'node_modules', '.npm', '.cargo', '.rustup', '.cache', 'target', '__pycache__', '.venv', 'venv',
+  '.yarn', '.pnpm-store', '.bun', '.deno', '.gradle', '.m2', '.mypy_cache', '.pytest_cache', '.ruff_cache', '.tox',
+  '.next', '.nuxt', '.turbo', '.parcel-cache', '.direnv', '.terraform', '.zig-cache', 'zig-out', '.stack-work',
+  '.opam', '.DS_Store' }
+
 --- The working directory, or a fallback when it no longer exists.
 function M.cwd()
   local cwd = uv.cwd()

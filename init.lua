@@ -2,6 +2,8 @@ vim.g.mapleader = " "
 vim.keymap.set({ "i", "n" }, "<C-s>", "<Esc><Cmd>w<CR>", { desc = "Save" })
 vim.keymap.set({ "n" }, "<Esc>", "<Cmd>nohlsearch<CR>", { desc = "Save" })
 
+vim.pack.add({ 'https://github.com/nvim-mini/mini.icons' })
+
 local function exec(cmd, with_line)
   local uri = vim.uri.from_buf(0)
   local args = { uri }

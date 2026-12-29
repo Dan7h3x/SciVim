@@ -4,11 +4,15 @@ local api = vim.api
 local M = {}
 
 local defaults = {
-  pairs = true, surround = true, move = true,
+  pairs = true,
+  surround = true,
+  move = true,
   trim_on_save = false,
   disabled_filetypes = { 'etree', 'egit' },
+  tags = { 'html', 'xml', 'javascriptreact', 'typescriptreact', 'vue', 'svelte', 'php' }, -- close <tag> on >
+  fast_wrap = '<M-e>',                                                                    -- move the closing character past the next word or group
   no_single_quote = { 'rust', 'lisp', 'scheme', 'racket', 'clojure', 'fennel', 'janet', 'text', 'markdown', 'tex' },
-  no_backtick = { 'lisp', 'scheme', 'racket', 'clojure', 'janet' }, -- quasiquote, not a pair
+  no_backtick = { 'lisp', 'scheme', 'racket', 'clojure', 'janet' },                       -- quasiquote, not a pair
   keys = { add = 'gsa', delete = 'gsd', replace = 'gsr' },
 }
 local cfg
@@ -20,7 +24,7 @@ local LEFT, RIGHT = '<C-g>U<Left>', '<C-g>U<Right>'
 
 local function active()
   return vim.bo.buftype == '' and not vim.b.eedit_disable
-    and not vim.list_contains(cfg.disabled_filetypes, vim.bo.filetype)
+      and not vim.list_contains(cfg.disabled_filetypes, vim.bo.filetype)
 end
 
 local function around()
@@ -29,22 +33,55 @@ local function around()
   return line:sub(1, col), line:sub(col + 1)
 end
 
+local function count(text, char)
+  return select(2, text:gsub(vim.pesc(char), ''))
+end
+
+--- Is the cursor inside a string or comment according to treesitter?
+local function in_text()
+  local ok, parser = pcall(vim.treesitter.get_parser, 0)
+  if not ok or not parser then return false end
+  local row, col = unpack(api.nvim_win_get_cursor(0))
+  if col == 0 then return false end
+  parser:parse({ row - 1, row })
+  local good, node = pcall(vim.treesitter.get_node, { pos = { row - 1, col - 1 } })
+  while good and node do
+    local t = node:type()
+    if t:find('comment') then return true end
+    if t:find('string') and not t:find('interpolation') then
+      -- right after the closing quote we are outside again
+      local _, _, er, ec = node:range()
+      return er > row - 1 or ec > col
+    end
+    if t:find('interpolation') or t:find('substitution') then return false end
+    node = node:parent()
+  end
+  return false
+end
+
 function M.on_open(char)
   if not active() then return char end
   local before, after = around()
-  if before:sub(-1) == '\\' or after:match('^[%w_\128-\255]') then return char end
+  if before:sub(-1) == '\\' or after:match('^[%w_\128-\255%$\'"`]') then return char end
+  -- there is already a closer waiting for this opener
+  if count(after, open[char]) > count(after, char) then return char end
   return char .. open[char] .. LEFT
 end
 
 function M.on_close(char)
   if not active() then return char end
-  local _, after = around()
-  return after:sub(1, 1) == char and RIGHT or char
+  local before, after = around()
+  if after:sub(1, 1) ~= char then return char end
+  local opener = char == ')' and '(' or char == ']' and '[' or '{'
+  local line = before .. after
+  -- with more openers than closers the line still needs this one
+  if count(line, opener) > count(line, char) then return char end
+  return RIGHT
 end
 
 function M.on_quote(q)
   if not active() or (q == "'" and vim.list_contains(cfg.no_single_quote, vim.bo.filetype))
-    or (q == '`' and vim.list_contains(cfg.no_backtick, vim.bo.filetype)) then
+      or (q == '`' and vim.list_contains(cfg.no_backtick, vim.bo.filetype)) then
     return q
   end
   local before, after = around()
@@ -54,7 +91,16 @@ function M.on_quote(q)
     return q
   end
   if after:sub(1, 1) == q then return RIGHT end
-  if before:match('[%w_\\\128-\255]$') or before:sub(-1) == q or after:match('^[%w_\128-\255]') then return q end
+  if before:match('[%w_\\\128-\255]$') or before:sub(-1) == q or after:match('^[%w_\128-\255]') then
+    -- string prefixes such as f"..." or r"..." still pair
+    if not (vim.bo.filetype == 'python' and before:match('^[fFrRbBuU]$') or vim.bo.filetype == 'python' and before:match('[^%w_][fFrRbBuU]$'))
+        or after:match('^[%w_]') then
+      return q
+    end
+  end
+  -- an odd number of this quote means we are closing a string
+  local unescaped = before:gsub('\\.', '')
+  if count(unescaped, q) % 2 == 1 or in_text() then return q end
   return q .. q .. LEFT
 end
 
@@ -64,9 +110,76 @@ local function between_pair()
   return (open[a] and open[a] == b) or ((a == '"' or a == "'" or a == '`') and a == b)
 end
 
+local function padded()
+  local before, after = around()
+  local a, b = before:sub(-2, -2), after:sub(2, 2)
+  return before:sub(-1) == ' ' and after:sub(1, 1) == ' ' and open[a] ~= nil and open[a] == b
+end
+
 function M.bs()
-  if active() and between_pair() then return '<BS><Del>' end
+  if active() and (between_pair() or padded()) then return '<BS><Del>' end
   return '<BS>'
+end
+
+--- Space inside an empty pair pads both sides: { | }
+function M.space()
+  if active() and vim.fn.pumvisible() == 0 then
+    local before, after = around()
+    local a = before:sub(-1)
+    if open[a] and open[a] == after:sub(1, 1) then return '  ' .. LEFT end
+  end
+  return ' '
+end
+
+local void_tags = {
+  area = true,
+  base = true,
+  br = true,
+  col = true,
+  embed = true,
+  hr = true,
+  img = true,
+  input = true,
+  link = true,
+  meta = true,
+  source = true,
+  track = true,
+  wbr = true
+}
+
+--- Typing > after <div adds </div>.
+function M.on_tag()
+  if not active() or not vim.list_contains(cfg.tags, vim.bo.filetype) then return '>' end
+  local before, after = around()
+  local name, attrs = before:match('<([%a][%w%.%-:]*)([^<>]*)$')
+  if not name or attrs:sub(-1) == '/' or attrs:sub(-1) == '=' or void_tags[name:lower()]
+      or vim.startswith(after, '</' .. name) then
+    return '>'
+  end
+  -- in code, a generic such as <T> is not a tag
+  if vim.bo.filetype:match('react$') and attrs == '' and before:match('[%w_%)%]]<' .. vim.pesc(name) .. '$') then return
+    '>' end
+  return '></' .. name .. '>' .. LEFT:rep(#name + 3)
+end
+
+--- "(|)foo(1) bar" becomes "(|foo(1)) bar".
+function M.fast_wrap()
+  local row, col = unpack(api.nvim_win_get_cursor(0))
+  local line = api.nvim_get_current_line()
+  local closer = line:sub(col + 1, col + 1)
+  if not (close[closer] or closer == '"' or closer == "'" or closer == '`') then return end
+  local rest = line:sub(col + 2)
+  local skip = #rest:match('^%s*')
+  local body = rest:sub(skip + 1)
+  local quoted = body:match('^"[^"]*"') or body:match("^'[^']*'")
+  local word = quoted or body:match('^[%w_%.:%->]+') or ''
+  local group = body:sub(#word + 1):match('^%b()') or body:sub(#word + 1):match('^%b[]') or
+  body:sub(#word + 1):match('^%b{}')
+  local take = skip + #word + (group and #group or 0)
+  if take == skip then take = #rest end
+  if take == 0 then return end
+  api.nvim_set_current_line(line:sub(1, col) .. rest:sub(1, take) .. closer .. rest:sub(take + 1))
+  api.nvim_win_set_cursor(0, { row, col })
 end
 
 --- Keys for Enter: opens an indented line between a bracket pair.
@@ -75,6 +188,9 @@ function M.cr()
     local before, after = around()
     local a = before:sub(-1)
     if open[a] and open[a] == after:sub(1, 1) then return '<CR><C-o>O' end
+    if a == '>' and vim.startswith(after, '</') and vim.list_contains(cfg.tags, vim.bo.filetype) then
+      return '<CR><C-o>O'
+    end
   end
   return '<CR>'
 end
@@ -223,7 +339,10 @@ end
 
 function M.move(step, visual)
   local a, b = vim.fn.line('.'), vim.fn.line('.')
-  if visual then a, b = visual_range() api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false) end
+  if visual then
+    a, b = visual_range()
+    api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
+  end
   local count = vim.v.count1
   local dest = step > 0 and math.min(b + count, vim.fn.line('$')) or math.max(a - count - 1, 0)
   if (step > 0 and b == vim.fn.line('$')) or (step < 0 and a == 1) then
@@ -244,7 +363,10 @@ end
 
 function M.duplicate(visual)
   local a, b = vim.fn.line('.'), vim.fn.line('.')
-  if visual then a, b = visual_range() api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false) end
+  if visual then
+    a, b = visual_range()
+    api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
+  end
   local col = api.nvim_win_get_cursor(0)[2]
   api.nvim_buf_set_lines(0, b, b, false, api.nvim_buf_get_lines(0, a - 1, b, false))
   api.nvim_win_set_cursor(0, { b + 1, col })
@@ -265,6 +387,10 @@ function M.setup(opts)
     for c in pairs(close) do imap(c, function() return M.on_close(c) end) end
     for _, q in ipairs({ '"', "'", '`' }) do imap(q, function() return M.on_quote(q) end) end
     imap('<BS>', M.bs)
+    imap('<C-h>', M.bs)
+    imap('<Space>', M.space)
+    imap('>', M.on_tag)
+    if cfg.fast_wrap then U.map('i', cfg.fast_wrap, M.fast_wrap, { desc = 'Eedit: fast wrap' }) end
     imap('<CR>', M.cr) -- Ecomp, when enabled, takes over <CR> and calls M.cr()
   end
   if cfg.surround then
@@ -287,6 +413,9 @@ function M.setup(opts)
     U.map('x', '<M-J>', function() M.duplicate(true) end, { desc = 'Eedit: duplicate selection' })
   end
   local group = api.nvim_create_augroup('eedit', { clear = true })
+  -- Neovim inserts queued characters in one batch, so a mapping in a macro would see a stale line.
+  -- Any InsertCharPre handler turns that batching off.
+  if cfg.pairs then api.nvim_create_autocmd('InsertCharPre', { group = group, callback = function() end }) end
   if cfg.trim_on_save then api.nvim_create_autocmd('BufWritePre', { group = group, callback = M.trim }) end
   api.nvim_create_user_command('Etrim', M.trim, {})
 end

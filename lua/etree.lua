@@ -5,7 +5,7 @@ local M = {}
 
 local defaults = {
   width = 34, side = 'left', hidden = false, follow = true, git = true, diagnostics = true,
-  ignore = { '.git', 'node_modules', '__pycache__', '.DS_Store' }, -- hidden unless H
+  ignore = U.ignore, -- hidden unless H
   keys = { toggle = '<leader>e', reveal = '<leader>E' },
 }
 

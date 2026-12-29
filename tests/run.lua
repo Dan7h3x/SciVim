@@ -12,23 +12,9 @@ local function test(name, fn)
   if not ok then fails[#fails + 1] = name .. ' crashed: ' .. e end
   pcall(vim.cmd, 'silent! tabonly | silent! only | enew!')
 end
-local function write(p, s)
-  vim.fn.mkdir(vim.fs.dirname(p), 'p')
-  local f = assert(io.open(p, 'wb'))
-  f:write(s)
-  f:close()
-end
-local function read(p)
-  local f = io.open(p, 'rb')
-  if not f then return end
-  local s = f:read('*a')
-  f:close()
-  return s
-end
-local function sh(cmd, cwd)
-  local r = vim.system(cmd, { cwd = cwd, text = true }):wait()
-  return r.stdout, r.code, r.stderr
-end
+local function write(p, s) vim.fn.mkdir(vim.fs.dirname(p), 'p') local f = assert(io.open(p, 'wb')) f:write(s) f:close() end
+local function read(p) local f = io.open(p, 'rb') if not f then return end local s = f:read('*a') f:close() return s end
+local function sh(cmd, cwd) local r = vim.system(cmd, { cwd = cwd, text = true }):wait() return r.stdout, r.code, r.stderr end
 local tmp = vim.uv.fs_realpath(vim.fn.fnamemodify(vim.fn.tempname(), ':h')) .. '/epack-test'
 vim.fn.delete(tmp, 'rf')
 vim.fn.mkdir(tmp, 'p')
@@ -53,13 +39,8 @@ test('eterm', function()
   t.resize(4, 'height')
   check('resize grows', api.nvim_win_get_height(t._state.win) > h)
   for _, l in ipairs({ 'bottom', 'right', 'float' }) do t.set_layout(l) end
-  t.maximize()
-  t.maximize()
-  t.cycle(1)
-  t.go(1)
-  t.focus()
-  t.toggle()
-  t.toggle()
+  t.maximize() t.maximize()
+  t.cycle(1) t.go(1) t.focus() t.toggle() t.toggle()
   t.send('echo hello > sent.txt')
   check('send runs', vim.wait(4000, function() return read(tmp .. '/sent.txt') == 'hello\n' end))
   t.close_all()
@@ -85,17 +66,12 @@ test('etree', function()
   check('no clobber', not t._rename(tmp .. '/tree/b.lua', tmp .. '/tree/moved/a.txt'))
   api.nvim_set_current_win(t._state.win)
   api.nvim_win_set_cursor(0, { 2, 0 })
-  vim.cmd('normal l')
-  vim.cmd('normal h')
-  vim.cmd('normal m')
-  vim.cmd('normal H')
-  vim.cmd('normal R')
+  vim.cmd('normal l') vim.cmd('normal h') vim.cmd('normal m') vim.cmd('normal H') vim.cmd('normal R')
   t._state.marks = {}
   for i, l in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
     if l:find('b.lua') then api.nvim_win_set_cursor(0, { i, 0 }) end
   end
-  vim.cmd('normal m')
-  vim.cmd('normal E')
+  vim.cmd('normal m') vim.cmd('normal E')
   api.nvim_buf_set_lines(0, 0, -1, false, { 'renamed.lua' })
   vim.cmd('write')
   check('bulk rename', read(tmp .. '/tree/renamed.lua') == 'return 1')
@@ -104,8 +80,7 @@ end)
 
 test('emd', function()
   local e = require('emd')
-  write(tmp .. '/n.md',
-    '# Title\n\n- [ ] task\n\n| a | long header |\n|---|:-:|\n| 1 | 2 |\n\n```lua\nlocal x\n```\n> [!NOTE]\n')
+  write(tmp .. '/n.md', '# Title\n\n- [ ] task\n\n| a | long header |\n|---|:-:|\n| 1 | 2 |\n\n```lua\nlocal x\n```\n> [!NOTE]\n')
   vim.cmd.edit(tmp .. '/n.md')
   vim.wait(200)
   e.render()
@@ -120,15 +95,11 @@ test('emd', function()
   check('table aligned', #l[1] == #l[2] and #l[2] == #l[3] and l[2]:find(':%-+:'), l)
   api.nvim_win_set_cursor(0, { 3, 0 })
   api.nvim_feedkeys(vim.keycode('A<CR>next<Esc>'), 'xt', false)
-  check('list continues', api.nvim_buf_get_lines(0, 3, 4, false)[1] == '- [ ] next',
-    api.nvim_buf_get_lines(0, 2, 5, false))
+  check('list continues', api.nvim_buf_get_lines(0, 3, 4, false)[1] == '- [ ] next', api.nvim_buf_get_lines(0, 2, 5, false))
   api.nvim_win_set_cursor(0, { 1, 0 })
   e.heading(1)
   check('heading', api.nvim_get_current_line() == '## Title')
-  e.toggle_reading()
-  e.toggle_reading()
-  e.toc()
-  vim.cmd('lclose')
+  e.toggle_reading() e.toggle_reading() e.toc() vim.cmd('lclose')
   vim.bo.modified = false
 end)
 
@@ -171,8 +142,7 @@ test('egit', function()
   for _, new in ipairs({ (base:gsub('three\n', '')), (base:gsub('one\n', '')), 'zero\n' .. base, (base:gsub('two', 'x\ny')) }) do
     vim.cmd('edit! ' .. repo .. '/f.txt')
     g.attach(0)
-    local lines = vim.split(new, '\n')
-    table.remove(lines)
+    local lines = vim.split(new, '\n') table.remove(lines)
     api.nvim_buf_set_lines(0, 0, -1, false, lines)
     g._compute(api.nvim_get_current_buf())
     local h = g._files[api.nvim_get_current_buf()].hunks[1]
@@ -186,18 +156,14 @@ test('egit', function()
   write(repo .. '/new file.txt', 'n')
   vim.cmd('edit! ' .. repo .. '/f.txt')
   g.attach(0)
-  g.diff()
-  vim.cmd('wincmd p | only')
-  g.blame()
-  vim.cmd('wincmd p | only')
-  g.toggle_blame()
-  g.toggle_blame()
+  g.diff() vim.cmd('wincmd p | only')
+  g.blame() vim.cmd('wincmd p | only')
+  g.toggle_blame() g.toggle_blame()
   g.status()
   local function row_of(pat)
     for i, l in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do if l:find(pat, 1, true) then return i end end
   end
-  api.nvim_win_set_cursor(0, { row_of('new file.txt'), 0 })
-  vim.cmd('normal s')
+  api.nvim_win_set_cursor(0, { row_of('new file.txt'), 0 }) vim.cmd('normal s')
   api.nvim_win_set_cursor(0, { row_of('f.txt'), 0 })
   check('status stage', sh({ 'git', 'diff', '--cached', '--name-only' }, repo):find('new file.txt'))
   g.commit(false)
@@ -205,8 +171,7 @@ test('egit', function()
   vim.cmd('write')
   vim.wait(300)
   check('commit', sh({ 'git', 'log', '-1', '--pretty=%s' }, repo) == 'from egit\n')
-  g.log()
-  g.show('HEAD')
+  g.log() g.show('HEAD')
   vim.cmd('silent! tabonly | only | enew!')
   api.nvim_buf_set_lines(0, 0, -1, false, { '<<<<<<< a', 'ours', '=======', 'theirs', '>>>>>>> b' })
   api.nvim_win_set_cursor(0, { 2, 0 })
@@ -221,66 +186,46 @@ test('edash', function()
   d.open()
   local text = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), '\n')
   check('dashboard', vim.bo.filetype == 'edash' and text:find('Recent files') and text:find('Projects'), text)
-  vim.cmd('normal j')
-  vim.cmd('normal k')
+  vim.cmd('normal j') vim.cmd('normal k')
   vim.cmd.cd(repo)
   check('findfunc', d.findfunc('ftx')[1] == 'f.txt', d.findfunc('ftx'))
-  vim.cmd.edit(repo .. '/f.txt')
-  d.save_session()
-  vim.cmd('%bwipe!')
-  d.restore_session()
+  vim.cmd.edit(repo .. '/f.txt') d.save_session() vim.cmd('%bwipe!') d.restore_session()
   check('session', api.nvim_buf_get_name(0):find('f.txt'))
   vim.cmd.cd(tmp)
 end)
 
 test('elsp', function()
   -- in-process fake server
-  require('elsp').setup({
-    auto_detect = false,
-    format_on_save = true,
-    servers = {
-      fake = {
-        filetypes = { 'fake' },
-        cmd = function()
-          local closing = false
-          return {
-            request = function(method, _, cb)
-              local res = method == 'initialize' and {
-                capabilities = {
-                  definitionProvider = true,
-                  documentFormattingProvider = true,
-                  completionProvider = {},
-                  documentHighlightProvider = true,
-                  foldingRangeProvider = true,
-                  inlayHintProvider = true
-                }
-              } or vim.NIL
-              if res == vim.NIL then res = nil end
-              vim.schedule(function() cb(nil, res) end)
-              return true, 1
-            end,
-            notify = function() return true end,
-            is_closing = function() return closing end,
-            terminate = function() closing = true end,
-          }
-        end
-      },
-    }
-  })
+  require('elsp').setup({ auto_detect = false, format_on_save = true, servers = {
+    fake = { filetypes = { 'fake' }, cmd = function()
+      local closing = false
+      return {
+        request = function(method, _, cb)
+          local res = method == 'initialize' and { capabilities = { definitionProvider = true,
+            documentFormattingProvider = true, completionProvider = {}, documentHighlightProvider = true,
+            foldingRangeProvider = true, inlayHintProvider = true } } or vim.NIL
+          if res == vim.NIL then res = nil end
+          vim.schedule(function() cb(nil, res) end)
+          return true, 1
+        end,
+        notify = function() return true end,
+        is_closing = function() return closing end,
+        terminate = function() closing = true end,
+      }
+    end },
+  } })
   vim.cmd.edit(tmp .. '/x.fake')
   vim.bo.filetype = 'fake'
   check('attaches', vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'fake' }) == 1 end))
   vim.wait(200)
   check('keymap', vim.fn.maparg('gd', 'n') ~= '')
   vim.cmd('silent write')
-  require('elsp').info()
-  vim.cmd('close')
+  require('elsp').info() vim.cmd('close')
 end)
 
 test('ebug', function()
   if sh({ 'python3', '-c', 'import debugpy' }) == nil or select(2, sh({ 'python3', '-c', 'import debugpy' })) ~= 0 then
-    print('skipping debugpy test')
-    return
+    print('skipping debugpy test') return
   end
   local d = require('ebug')
   write(tmp .. '/p.py', 'def add(a, b):\n    total = a + b\n    return total\n\nprint(add(2, 3))\nprint("end")\n')
@@ -303,12 +248,10 @@ test('ebug', function()
     return ''
   end
   check('stops at breakpoint', vim.wait(20000, function()
-    local p = panel()
-    return p:find('total') == nil and p:find('a = 2') ~= nil and p:find('a * 10 = 20', 1, true) ~= nil
+    local p = panel() return p:find('total') == nil and p:find('a = 2') ~= nil and p:find('a * 10 = 20', 1, true) ~= nil
   end, 50), panel() .. repl())
   d.eval('a + b')
-  check('evaluate', vim.wait(5000, function() return repl():find('\n5\n') ~= nil or repl():find('^5\n') ~= nil end),
-    repl())
+  check('evaluate', vim.wait(5000, function() return repl():find('\n5\n') ~= nil or repl():find('^5\n') ~= nil end), repl())
   d.step_over()
   check('step', vim.wait(5000, function() return panel():find('total = 5') ~= nil end), panel())
   d.continue()
@@ -319,9 +262,7 @@ end)
 
 test('esitter', function()
   local s = require('esitter')
-  local src = { 'local function add(first, second)', '  local total = first + second -- total here',
-    '  print("total", total)', '  return total', 'end', '', 'local function other()', '  for i = 1, 3 do',
-    '    if i then print(i) end', '  end', 'end' }
+  local src = { 'local function add(first, second)', '  local total = first + second -- total here', '  print("total", total)', '  return total', 'end', '', 'local function other()', '  for i = 1, 3 do', '    if i then print(i) end', '  end', 'end' }
   write(tmp .. '/s.lua', table.concat(src, '\n') .. '\n')
   vim.cmd.edit(tmp .. '/s.lua')
   local function line(n) return api.nvim_buf_get_lines(0, n - 1, n, false)[1] end
@@ -333,8 +274,7 @@ test('esitter', function()
   check('prev function', api.nvim_win_get_cursor(0)[1] == 1)
   api.nvim_win_set_cursor(0, { 2, 4 })
   api.nvim_feedkeys('dif', 'xt', false)
-  check('delete inner function', api.nvim_buf_line_count(0) <= 9 and line(1):find('add'),
-    api.nvim_buf_get_lines(0, 0, -1, false))
+  check('delete inner function', api.nvim_buf_line_count(0) <= 9 and line(1):find('add'), api.nvim_buf_get_lines(0, 0, -1, false))
   reset()
   api.nvim_win_set_cursor(0, { 8, 4 })
   api.nvim_feedkeys('dal', 'xt', false)
@@ -351,9 +291,7 @@ test('esitter', function()
   reset()
   api.nvim_win_set_cursor(0, { 2, 8 })
   s.rename('sum')
-  check('rename in scope',
-    line(2) == '  local sum = first + second -- total here' and line(3) == '  print("total", sum)' and
-    line(4) == '  return sum', api.nvim_buf_get_lines(0, 0, 5, false))
+  check('rename in scope', line(2) == '  local sum = first + second -- total here' and line(3) == '  print("total", sum)' and line(4) == '  return sum', api.nvim_buf_get_lines(0, 0, 5, false))
   for where, n in pairs({ all = 5, code = 3, strings = 1, comments = 1, identifier = 3 }) do
     reset()
     local m = s.collect({ pattern = 'total', replacement = 'x', where = where })
@@ -364,21 +302,15 @@ test('esitter', function()
   api.nvim_buf_set_lines(0, 1, 2, false, {})
   vim.cmd('write')
   vim.wait(100)
-  check('review apply respects removed lines', line(2):find('local total') and line(3) == '  print("total", x)',
-    api.nvim_buf_get_lines(0, 0, 5, false))
+  check('review apply respects removed lines', line(2):find('local total') and line(3) == '  print("total", x)', api.nvim_buf_get_lines(0, 0, 5, false))
   reset()
-  s.apply(s.collect({ query = '(function_call name: (identifier) @target (#eq? @target "print"))', template =
-  'vim.@target' }))
-  check('structural replace', line(3):find('vim.print%(') and line(9):find('vim.print%('),
-    api.nvim_buf_get_lines(0, 0, -1, false))
+  s.apply(s.collect({ query = '(function_call name: (identifier) @target (#eq? @target "print"))', template = 'vim.@target' }))
+  check('structural replace', line(3):find('vim.print%(') and line(9):find('vim.print%('), api.nvim_buf_get_lines(0, 0, -1, false))
   reset()
   api.nvim_win_set_cursor(0, { 3, 4 })
   check('breadcrumbs', s.breadcrumbs() == 'add', s.breadcrumbs())
-  s.outline()
-  check('outline', api.nvim_buf_line_count(0) == 2)
-  vim.cmd('close')
-  s.manager()
-  vim.cmd('close')
+  s.outline() check('outline', api.nvim_buf_line_count(0) == 2) vim.cmd('close')
+  s.manager() vim.cmd('close')
   vim.bo.modified = false
   -- real parser install (needs network)
   if vim.env.EPACK_NET then
@@ -416,8 +348,7 @@ test('ecomp', function()
     return seen ~= nil
   end, 50)
   check('menu appears while typing', seen and seen[1].word == 'alphabet', seen)
-  check('kind icon',
-    seen and seen[1].kind:find('Text') and c.convert({ label = 'x', kind = 1 }).kind_hlgroup == 'EcompKindText', seen)
+  check('kind icon', seen and seen[1].kind:find('Text') and c.convert({ label = 'x', kind = 1 }).kind_hlgroup == 'EcompKindText', seen)
   vim.rpcrequest(chan, 'nvim_input', '<Tab><CR>')
   vim.wait(300)
   local line = child('return vim.api.nvim_get_current_line()')
@@ -436,18 +367,14 @@ end)
 test('eui', function()
   local u = require('eui')
   vim.cmd('silent! %bwipe!')
-  write(tmp .. '/u1.txt', '1')
-  write(tmp .. '/u2.txt', '2')
-  write(tmp .. '/u3.txt', '3')
+  write(tmp .. '/u1.txt', '1') write(tmp .. '/u2.txt', '2') write(tmp .. '/u3.txt', '3')
   for i = 1, 3 do vim.cmd.edit(tmp .. '/u' .. i .. '.txt') end
   check('three buffers', #u.buffers() == 3, u.buffers())
-  u.go(1)
-  u.cycle(1)
+  u.go(1) u.cycle(1)
   check('cycle', api.nvim_buf_get_name(0):find('u2'))
   u.pin()
   check('pinned first', api.nvim_buf_get_name(u.buffers()[1]):find('u2'))
-  u.pin()
-  u.move(1)
+  u.pin() u.move(1)
   local t = api.nvim_eval_statusline(u.tabline(), { use_tabline = true, maxwidth = 160 }).str
   check('tabline', t:find('u1.txt') and t:find('u3.txt'), t)
   local st = api.nvim_eval_statusline(u.statusline(), { maxwidth = 160 }).str
@@ -455,8 +382,7 @@ test('eui', function()
   vim.cmd('vsplit')
   local wins = #api.nvim_list_wins()
   u.close()
-  check('close keeps layout', #api.nvim_list_wins() >= wins and #u.buffers() == 2,
-    { #api.nvim_list_wins(), wins, #u.buffers() })
+  check('close keeps layout', #api.nvim_list_wins() >= wins and #u.buffers() == 2, { #api.nvim_list_wins(), wins, #u.buffers() })
   u.close_many('others')
   check('close others', #u.buffers() == 1, u.buffers())
   local got = {}
@@ -470,26 +396,17 @@ test('eui', function()
   check('input', got.input == 'ab', got)
   vim.notify('hello')
   check('notify history', u.history[#u.history].msg == 'hello')
-  u.messages()
-  vim.cmd('close')
-  u.zen()
-  u.zen()
+  u.messages() vim.cmd('close')
+  u.zen() u.zen()
 end)
 
 local function child_nvim(setup)
   local chan = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-u', 'NONE', '-i', 'NONE' }, { rpc = true })
   local c = {}
   function c.lua(code) return vim.rpcrequest(chan, 'nvim_exec_lua', code, {}) end
-
-  function c.input(keys)
-    vim.rpcrequest(chan, 'nvim_input', keys)
-    vim.wait(250)
-  end
-
+  function c.input(keys) vim.rpcrequest(chan, 'nvim_input', keys) vim.wait(250) end
   function c.stop() vim.fn.jobstop(chan) end
-
-  c.lua(('vim.opt.rtp:prepend(%q) vim.o.swapfile = false vim.g.mapleader = " " vim.o.columns, vim.o.lines = 120, 40\n')
-  :format(here) .. setup)
+  c.lua(('vim.opt.rtp:prepend(%q) vim.o.swapfile = false vim.g.mapleader = " " vim.o.columns, vim.o.lines = 120, 40\n'):format(here) .. setup)
   return c
 end
 
@@ -497,42 +414,28 @@ test('eedit', function()
   local c = child_nvim('require("eedit").setup({}) require("ecomp").setup({ auto = false }) vim.cmd("filetype on")')
   c.lua(('vim.cmd("edit %s/e.lua") vim.bo.shiftwidth = 2 vim.bo.expandtab = true'):format(tmp))
   local function lines() return c.lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)') end
-  local function set(l)
-    c.input('<Esc>')
-    c.lua(('vim.api.nvim_buf_set_lines(0, 0, -1, false, %s) vim.api.nvim_win_set_cursor(0, {1, 0})'):format(vim.inspect(
-    l)))
-  end
+  local function set(l) c.input('<Esc>') c.lua(('vim.api.nvim_buf_set_lines(0, 0, -1, false, %s) vim.api.nvim_win_set_cursor(0, {1, 0})'):format(vim.inspect(l))) end
   c.input('if<BS><BS>f("a)b")<Esc>')
   check('pairs and skip over', lines()[1] == 'f("a)b")', lines())
-  set({ '' })
-  c.input('ix = {<CR>1<Esc>')
-  check('enter inside braces',
-    #lines() == 3 and lines()[1] == 'x = {' and vim.trim(lines()[2]) == '1' and lines()[3] == '}', lines())
-  set({ '' })
-  c.input('i(<BS><Esc>')
+  set({ '' }) c.input('ix = {<CR>1<Esc>')
+  check('enter inside braces', #lines() == 3 and lines()[1] == 'x = {' and vim.trim(lines()[2]) == '1' and lines()[3] == '}', lines())
+  set({ '' }) c.input('i(<BS><Esc>')
   check('backspace deletes pair', lines()[1] == '', lines())
-  set({ "don" })
-  c.input("A't<Esc>")
+  set({ "don" }) c.input("A't<Esc>")
   check('apostrophe not paired', lines()[1] == "don't", lines())
-  set({ 'hello world' })
-  c.input('gsaiw)')
+  set({ 'hello world' }) c.input('gsaiw)')
   check('surround add', lines()[1] == '(hello) world', lines())
   c.input('gsr)"')
   check('surround replace', lines()[1] == '"hello" world', lines())
   c.input('gsd"')
   check('surround delete', lines()[1] == 'hello world', lines())
-  c.input('gsaiw]')
-  c.input('fw')
-  c.input('.')
+  c.input('gsaiw]') c.input('fw') c.input('.')
   check('surround dot repeat', lines()[1] == '[hello] [world]', lines())
-  set({ 'a(b(c)d)e' })
-  c.input('fcgsd(')
+  set({ 'a(b(c)d)e' }) c.input('fcgsd(')
   check('nested brackets', lines()[1] == 'a(bcd)e', lines())
-  set({ '<p>hi</p>' })
-  c.input('fhgsdt')
+  set({ '<p>hi</p>' }) c.input('fhgsdt')
   check('tag delete', lines()[1] == 'hi', lines())
-  set({ 'one', 'two', 'three' })
-  c.input('<M-j>')
+  set({ 'one', 'two', 'three' }) c.input('<M-j>')
   check('move down', vim.deep_equal(lines(), { 'two', 'one', 'three' }), lines())
   c.input('<M-k>')
   check('move up', vim.deep_equal(lines(), { 'one', 'two', 'three' }), lines())
@@ -558,25 +461,18 @@ test('ekeys', function()
   check('leader mapping runs', vim.deep_equal(c.lua('return _G.hit'), { 'xa' }), c.lua('return _G.hit'))
   c.input('3 xb')
   check('count is kept', c.lua('return _G.hit')[2] == 'xb3', c.lua('return _G.hit'))
-  c.input('G')
-  c.input('gg')
+  c.input('G') c.input('gg')
   check('builtin gg', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 1)
   c.input('3gg')
   check('builtin with count', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 3)
-  c.input('gg')
-  c.input('"ayy')
-  c.input('G')
-  c.input('"a]p')
+  c.input('gg') c.input('"ayy') c.input('G') c.input('"a]p')
   check('register is kept', c.lua('return vim.api.nvim_buf_line_count(0)') == 5)
-  c.input(' ')
-  c.input('<Esc>')
+  c.input(' ') c.input('<Esc>')
   c.input('gg')
   check('usable after cancel', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 1)
-  local found = c.lua(
-  [[local e = require('ekeys').entries(' x', 'n') return vim.tbl_map(function(i) return i.label .. '=' .. i.desc end, e)]])
+  local found = c.lua([[local e = require('ekeys').entries(' x', 'n') return vim.tbl_map(function(i) return i.label .. '=' .. i.desc end, e)]])
   check('entries', vim.deep_equal(found, { 'a=first', 'b=second' }), found)
-  local top = c.lua(
-  [[local e = require('ekeys').entries(' ', 'n') return vim.tbl_map(function(i) return i.label .. '=' .. i.desc end, e)]])
+  local top = c.lua([[local e = require('ekeys').entries(' ', 'n') return vim.tbl_map(function(i) return i.label .. '=' .. i.desc end, e)]])
   check('groups', vim.list_contains(top, 'x=+more'), top)
   c.stop()
 end)
@@ -591,9 +487,7 @@ test('ekeys with other plugins', function()
   check('surround through popup', line() == '(hello) world', line())
   c.input('0fwgUiw')
   check('operator through popup', line() == '(hello) WORLD', line())
-  c.input('0qa')
-  c.input('gUU')
-  c.input('q')
+  c.input('0qa') c.input('gUU') c.input('q') 
   c.lua("vim.api.nvim_set_current_line('abc')")
   c.input('@a')
   check('macro replay', line() == 'ABC', line())
@@ -602,17 +496,12 @@ end)
 
 test('eqf', function()
   local q = require('eqf')
-  write(tmp .. '/q/a.txt', 'alpha one\nbeta\n')
-  write(tmp .. '/q/b.txt', 'alpha two\n')
-  vim.fn.setqflist({}, ' ', {
-    title = 't',
-    items = {
-      { filename = tmp .. '/q/a.txt', lnum = 1, text = 'alpha one' }, { filename = tmp .. '/q/a.txt', lnum = 2, text = 'beta' },
-      { filename = tmp .. '/q/b.txt', lnum = 1, text = 'alpha two' } }
-  })
+  write(tmp .. '/q/a.txt', 'alpha one\nbeta\n') write(tmp .. '/q/b.txt', 'alpha two\n')
+  vim.fn.setqflist({}, ' ', { title = 't', items = {
+    { filename = tmp .. '/q/a.txt', lnum = 1, text = 'alpha one' }, { filename = tmp .. '/q/a.txt', lnum = 2, text = 'beta' },
+    { filename = tmp .. '/q/b.txt', lnum = 1, text = 'alpha two' } } })
   q.toggle(false)
-  check('formatted', api.nvim_buf_get_lines(0, 0, 1, false)[1]:find('a.txt:1 │ alpha one', 1, true),
-    api.nvim_buf_get_lines(0, 0, -1, false))
+  check('formatted', api.nvim_buf_get_lines(0, 0, 1, false)[1]:find('a.txt:1 │ alpha one', 1, true), api.nvim_buf_get_lines(0, 0, -1, false))
   q.preview()
   q.filter('alpha', true)
   check('filter keeps', #vim.fn.getqflist() == 2)
@@ -621,69 +510,49 @@ test('eqf', function()
   vim.cmd('normal <')
   check('older list', #vim.fn.getqflist() == 2)
   q.edit()
-  api.nvim_buf_set_lines(0, 0, -1, false,
-    vim.tbl_map(function(l) return (l:gsub('│alpha', '│omega')) end, api.nvim_buf_get_lines(0, 0, -1, false)))
+  api.nvim_buf_set_lines(0, 0, -1, false, vim.tbl_map(function(l) return (l:gsub('│alpha', '│omega')) end, api.nvim_buf_get_lines(0, 0, -1, false)))
   vim.cmd('write')
-  check('edit writes files', read(tmp .. '/q/a.txt') == 'omega one\nbeta\n' and read(tmp .. '/q/b.txt') == 'omega two\n',
-    { read(tmp .. '/q/a.txt'), read(tmp .. '/q/b.txt') })
-  vim.cmd('bwipe!')
-  vim.cmd('cclose')
+  check('edit writes files', read(tmp .. '/q/a.txt') == 'omega one\nbeta\n' and read(tmp .. '/q/b.txt') == 'omega two\n', { read(tmp .. '/q/a.txt'), read(tmp .. '/q/b.txt') })
+  vim.cmd('bwipe!') vim.cmd('cclose')
 end)
 
 test('eformat', function()
   local f = require('eformat')
-  f.setup({
-    by_ft = { text = { 'upper' }, conf = { 'broken' }, python = { 'ruff_format' } },
-    formatters = { upper = { cmd = { 'tr', 'a-z', 'A-Z' } }, broken = { cmd = { 'sh', '-c', 'echo bad >&2; exit 1' } } }
-  })
+  f.setup({ by_ft = { text = { 'upper' }, conf = { 'broken' }, python = { 'ruff_format' } },
+    formatters = { upper = { cmd = { 'tr', 'a-z', 'A-Z' } }, broken = { cmd = { 'sh', '-c', 'echo bad >&2; exit 1' } } } })
   write(tmp .. '/f.txt', 'ab\ncd\n')
-  vim.cmd.edit(tmp .. '/f.txt')
-  vim.bo.filetype = 'text'
+  vim.cmd.edit(tmp .. '/f.txt') vim.bo.filetype = 'text'
   api.nvim_win_set_cursor(0, { 2, 1 })
   vim.cmd('silent write')
   check('format on save', read(tmp .. '/f.txt') == 'AB\nCD\n', read(tmp .. '/f.txt'))
   check('cursor kept', api.nvim_win_get_cursor(0)[1] == 2, api.nvim_win_get_cursor(0))
   write(tmp .. '/f.conf', 'keep\n')
-  vim.cmd.edit(tmp .. '/f.conf')
-  vim.bo.filetype = 'conf'
+  vim.cmd.edit(tmp .. '/f.conf') vim.bo.filetype = 'conf'
   check('failure leaves buffer', f.format() == false and api.nvim_get_current_line() == 'keep')
   if vim.fn.executable('ruff') == 1 then
     write(tmp .. '/fmt.py', 'import os\nx=[1,2 ,3]\n')
-    vim.cmd.edit(tmp .. '/fmt.py')
-    vim.bo.filetype = 'python'
+    vim.cmd.edit(tmp .. '/fmt.py') vim.bo.filetype = 'python'
     f.format()
-    check('ruff format',
-      api.nvim_buf_get_lines(0, 1, -1, false)[#api.nvim_buf_get_lines(0, 1, -1, false)] == 'x = [1, 2, 3]',
-      api.nvim_buf_get_lines(0, 0, -1, false))
+    check('ruff format', api.nvim_buf_get_lines(0, 1, -1, false)[#api.nvim_buf_get_lines(0, 1, -1, false)] == 'x = [1, 2, 3]', api.nvim_buf_get_lines(0, 0, -1, false))
     for _, c in ipairs(vim.lsp.get_clients({ bufnr = 0, name = 'ruff' })) do vim.lsp.buf_detach_client(0, c.id) end
     f.lint()
     check('ruff lint', vim.wait(5000, function()
-        return vim.iter(vim.diagnostic.get(0)):any(function(d) return d.source == 'ruff' and d.code == 'F401' end)
-      end, 50),
+      return vim.iter(vim.diagnostic.get(0)):any(function(d) return d.source == 'ruff' and d.code == 'F401' end) end, 50),
       vim.diagnostic.get(0))
     vim.cmd('silent write')
   end
-  f.info()
-  vim.cmd('close')
+  f.info() vim.cmd('close')
 end)
 
-local function marks(buf, name) return api.nvim_buf_get_extmarks(buf, api.nvim_get_namespaces()[name], 0, -1,
-    { details = true }) end
+local function marks(buf, name) return api.nvim_buf_get_extmarks(buf, api.nvim_get_namespaces()[name], 0, -1, { details = true }) end
 
 test('etheme', function()
   local t = require('etheme')
   local function lum(hex)
-    local function c(i)
-      local v = tonumber(hex:sub(i, i + 1), 16) / 255
-      return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
-    end
+    local function c(i) local v = tonumber(hex:sub(i, i + 1), 16) / 255 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
     return 0.2126 * c(2) + 0.7152 * c(4) + 0.0722 * c(6)
   end
-  local function ratio(a, b)
-    local x, y = lum(a), lum(b)
-    if x < y then x, y = y, x end
-    return (x + 0.05) / (y + 0.05)
-  end
+  local function ratio(a, b) local x, y = lum(a), lum(b) if x < y then x, y = y, x end return (x + 0.05) / (y + 0.05) end
   local low = {}
   for variant, p in pairs(t.palettes) do
     for _, n in ipairs({ 'fg', 'fg_dim', 'red', 'orange', 'yellow', 'green', 'teal', 'sky', 'blue', 'lavender', 'mauve', 'pink', 'comment' }) do
@@ -696,34 +565,26 @@ test('etheme', function()
   t.setup({})
   local function hl(n) return api.nvim_get_hl(0, { name = n, link = false }) end
   local function hex(n) return ('#%06x'):format(n) end
-  vim.o.background = 'dark'
-  vim.cmd.colorscheme('etheme')
+  vim.o.background = 'dark' vim.cmd.colorscheme('etheme')
   check('dark', hex(hl('Normal').bg) == t.palettes.dark.bg and vim.g.colors_name == 'etheme')
   vim.o.background = 'light'
   check('follows background', hex(hl('Normal').bg) == t.palettes.light.bg, hl('Normal'))
-  check('plugin groups kept', hl('EpeekLabel').bg ~= nil and hex(hl('EuiModeNORMAL').bg) == t.palettes.light.blue,
-    hl('EuiModeNORMAL'))
+  check('plugin groups kept', hl('EpeekLabel').bg ~= nil and hex(hl('EuiModeNORMAL').bg) == t.palettes.light.blue, hl('EuiModeNORMAL'))
   vim.o.background = 'dark'
 end)
 
 test('bars per filetype', function()
   require('eui').setup({})
-  vim.cmd('enew')
-  require('eui').update_bars()
+  vim.cmd('enew') require('eui').update_bars()
   check('bars shown', vim.o.laststatus == 3 and vim.o.showtabline == 2, { vim.o.laststatus, vim.o.showtabline })
-  vim.cmd('help help')
-  vim.wait(100)
+  vim.cmd('help help') vim.wait(100)
   check('hidden in help', vim.o.laststatus == 0 and vim.o.showtabline == 0, { vim.o.laststatus, vim.o.showtabline })
-  vim.cmd('wincmd p')
-  vim.wait(100)
+  vim.cmd('wincmd p') vim.wait(100)
   check('restored', vim.o.laststatus == 3 and vim.o.showtabline == 2, { vim.o.laststatus, vim.o.showtabline })
-  vim.cmd('helpclose')
-  vim.cmd('enew')
-  require('edash').open()
-  vim.wait(100)
+  vim.cmd('helpclose') vim.cmd('enew')
+  require('edash').open() vim.wait(100)
   check('hidden on dashboard', vim.o.laststatus == 0 and vim.o.showtabline == 0)
-  vim.cmd('enew!')
-  vim.wait(100)
+  vim.cmd('enew!') vim.wait(100)
   check('back after dashboard', vim.o.laststatus == 3)
 end)
 
@@ -733,61 +594,35 @@ test('epeek', function()
   local function cur() return c.lua('return vim.api.nvim_win_get_cursor(0)') end
   local function line() return c.lua('return vim.api.nvim_get_current_line()') end
   c.lua("vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'alpha beta', 'gamma beta delta' })")
-  c.input('sbe')
+  c.input('sbe') 
   c.input('<CR>')
   check('jump nearest', vim.deep_equal(cur(), { 1, 6 }), cur())
-  c.input('gg0')
-  c.input('sde')
-  c.input('a')
+  c.input('gg0') c.input('sde') c.input('a')
   check('jump by label', vim.deep_equal(cur(), { 2, 11 }), cur())
-  c.input('gg0')
-  c.input('dsbe')
-  c.input('<CR>')
+  c.input('gg0') c.input('dsbe') c.input('<CR>')
   check('operator includes target', line() == 'eta', line())
   c.input('u')
-  c.input('gg0')
-  c.input('yr')
-  c.input('ga')
-  c.input('<CR>')
-  c.input('iw')
-  check('remote yank', c.lua('return vim.fn.getreg(\'"\')') == 'gamma' and vim.deep_equal(cur(), { 1, 0 }),
-    { c.lua('return vim.fn.getreg(\'"\')'), cur() })
+  c.input('gg0') c.input('yr') c.input('ga') c.input('<CR>') c.input('iw')
+  check('remote yank', c.lua('return vim.fn.getreg(\'"\')') == 'gamma' and vim.deep_equal(cur(), { 1, 0 }), { c.lua('return vim.fn.getreg(\'"\')'), cur() })
   c.stop()
   api.nvim_buf_set_lines(0, 0, -1, false, { 'te tea ten' })
   api.nvim_win_set_cursor(0, { 1, 0 })
   local m = e.assign(e.matches('te', { api.nvim_get_current_win() }))
-  check('labels avoid next chars',
-    #m == 2 and not vim.iter(m):any(function(x) return x.label == 'a' or x.label == 'n' end), m)
+  check('labels avoid next chars', #m == 2 and not vim.iter(m):any(function(x) return x.label == 'a' or x.label == 'n' end), m)
   vim.bo.modified = false
 end)
 
 test('ecomp ranking and extras', function()
   local c = require('ecomp')
   local function entry(label, tag, kind, score)
-    return {
-      word = label,
-      _fuzzy_score = score,
-      user_data = {
-        nvim = {
-          lsp = {
-            completion_item = {
-              label = label,
-              kind = kind,
-              labelDetails = tag and { description = tag } or nil
-            }
-          }
-        }
-      }
-    }
+    return { word = label, _fuzzy_score = score, user_data = { nvim = { lsp = { completion_item = { label = label, kind = kind,
+      labelDetails = tag and { description = tag } or nil } } } } }
   end
-  local list = { entry('xprint', '[buf]', 1, 500), entry('print', '[buf]', 1, 90), entry('printf', nil, 3, 50), entry(
-  'pri', '[snip]', 15, 10) }
+  local list = { entry('xprint', '[buf]', 1, 500), entry('print', '[buf]', 1, 90), entry('printf', nil, 3, 50), entry('pri', '[snip]', 15, 10) }
   table.sort(list, function(a, b) return c.compare(a, b, 'pri') end)
-  check('ranking',
-    vim.deep_equal(vim.tbl_map(function(i) return i.word end, list), { 'pri', 'printf', 'print', 'xprint' }),
+  check('ranking', vim.deep_equal(vim.tbl_map(function(i) return i.word end, list), { 'pri', 'printf', 'print', 'xprint' }),
     vim.tbl_map(function(i) return i.word end, list))
-  vim.cmd('enew!')
-  vim.bo.filetype = 'lua'
+  vim.cmd('enew!') vim.bo.filetype = 'lua'
   api.nvim_buf_set_lines(0, 0, -1, false, { 'call' })
   vim.cmd('startinsert!')
   api.nvim_win_set_cursor(0, { 1, 3 })
@@ -799,18 +634,14 @@ test('ecomp ranking and extras', function()
   vim.cmd('stopinsert')
   vim.bo.modified = false
 
-  local child = child_nvim(('vim.cmd("filetype on") require("esnip").setup({ dir = %q }) require("ecomp").setup({})')
-  :format(tmp .. '/snips'))
+  local child = child_nvim(('vim.cmd("filetype on") require("esnip").setup({ dir = %q }) require("ecomp").setup({})'):format(tmp .. '/snips'))
   write(tmp .. '/snips/lua.json', '{ // comment\n "M": { "prefix": "modx", "body": ["local M = {}", "return M"] } }')
   child.lua(('vim.cmd("edit %s/g.lua")'):format(tmp))
   vim.wait(500)
-  child.input('ialphabet<CR>')
-  child.input('mod')
-  vim.wait(500)
+  child.input('ialphabet<CR>') child.input('mod') vim.wait(500)
   local items = child.lua('return vim.tbl_map(function(i) return i.word end, vim.fn.complete_info({ "items" }).items)')
   check('snippet file', vim.list_contains(items, 'modx'), items)
-  child.input('<C-e><CR>alp')
-  vim.wait(500)
+  child.input('<C-e><CR>alp') vim.wait(500)
   local ghost = child.lua([[local ns = vim.api.nvim_get_namespaces().ecomp_ghost
     return vim.tbl_map(function(m) return m[4].virt_text[1][1] end, vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true }))]])
   check('ghost text', ghost[1] == 'habet', ghost)
@@ -820,10 +651,8 @@ end)
 test('lisp', function()
   local queries = require('epack.lisp')
   check('queries defined', queries.scheme and queries.commonlisp and queries.janet_simple and true)
-  vim.cmd('enew!')
-  vim.bo.filetype = 'janet'
-  api.nvim_set_current_line("")
-  api.nvim_feedkeys(vim.keycode("A'(x `y<Esc>"), 'xt', false)
+  vim.cmd('enew!') vim.bo.filetype = 'janet'
+  api.nvim_set_current_line("") api.nvim_feedkeys(vim.keycode("A'(x `y<Esc>"), 'xt', false)
   check('no quote pairing in lisp', api.nvim_get_current_line() == "'(x `y)", api.nvim_get_current_line())
   vim.bo.modified = false
 end)
@@ -831,17 +660,8 @@ end)
 test('esnip library', function()
   local s = require('esnip')
   s.setup({ dir = tmp .. '/mine' })
-  local known = {
-    TM_SELECTED_TEXT = true,
-    TM_CURRENT_LINE = true,
-    TM_CURRENT_WORD = true,
-    TM_LINE_INDEX = true,
-    TM_LINE_NUMBER = true,
-    TM_FILENAME = true,
-    TM_FILENAME_BASE = true,
-    TM_DIRECTORY = true,
-    TM_FILEPATH = true
-  }
+  local known = { TM_SELECTED_TEXT = true, TM_CURRENT_LINE = true, TM_CURRENT_WORD = true, TM_LINE_INDEX = true,
+    TM_LINE_NUMBER = true, TM_FILENAME = true, TM_FILENAME_BASE = true, TM_DIRECTORY = true, TM_FILEPATH = true }
   local G = vim.lsp._snippet_grammar
   local total, bad, fts = 0, {}, {}
   for name in vim.fs.dir(here .. '/snippets') do fts[#fts + 1] = name:match('^(.*)%.snippets$') end
@@ -863,8 +683,7 @@ test('esnip library', function()
         bad[#bad + 1] = where .. ' parse'
       else
         for _, child in ipairs(tree.data.children) do
-          if child.type == G.NodeType.Variable and not known[child.data.name] then bad[#bad + 1] = where ..
-            ' variable ' .. child.data.name end
+          if child.type == G.NodeType.Variable and not known[child.data.name] then bad[#bad + 1] = where .. ' variable ' .. child.data.name end
         end
         api.nvim_buf_set_lines(0, 0, -1, false, { '' })
         local good, e = pcall(vim.snippet.expand, body)
@@ -880,68 +699,40 @@ test('esnip library', function()
   local ts = s.get('typescriptreact')
   check('inheritance', ts.int and ts.log and ts.rfc and ts.tsrfc and ts.date and true)
   check('child overrides parent', s.get('cpp').main.body:find('char%*%*') ~= nil)
-  check('variables',
-    s.resolve('$CURRENT_YEAR \\$CURRENT_YEAR ${CLASS_NAME} ${1:$CURRENT_MONTH}'):find('^%d%d%d%d \\%$CURRENT_YEAR ') ~=
-    nil)
-  check('selection indented',
-    s.resolve('a {\n\t${0:$TM_SELECTED_TEXT}\n}', 'x = $y\nz') == 'a {\n\t${0:x = \\$y\n\tz}\n}',
-    s.resolve('a {\n\t${0:$TM_SELECTED_TEXT}\n}', 'x = $y\nz'))
+  check('variables', s.resolve('$CURRENT_YEAR \\$CURRENT_YEAR ${CLASS_NAME} ${1:$CURRENT_MONTH}'):find('^%d%d%d%d \\%$CURRENT_YEAR ') ~= nil)
+  check('selection indented', s.resolve('a {\n\t${0:$TM_SELECTED_TEXT}\n}', 'x = $y\nz') == 'a {\n\t${0:x = \\$y\n\tz}\n}', s.resolve('a {\n\t${0:$TM_SELECTED_TEXT}\n}', 'x = $y\nz'))
   local ok = s.save('lua', { { trigger = 'mine', desc = 'My one', body = 'hello ${1:you}' } })
   check('save and reload', ok and s.get('lua').mine.body == 'hello ${1:you}')
   s.save('lua', { { trigger = 'other', desc = '', body = 'x' } })
   s.save('lua', { { trigger = 'mine', desc = 'New', body = 'bye' } })
   local text = read(tmp .. '/mine/lua.snippets')
-  check('replaces same trigger',
-    select(2, text:gsub('snippet mine', '')) == 1 and s.get('lua').mine.body == 'bye' and s.get('lua').other ~= nil, text)
+  check('replaces same trigger', select(2, text:gsub('snippet mine', '')) == 1 and s.get('lua').mine.body == 'bye' and s.get('lua').other ~= nil, text)
   check('rejects broken', not s.save('lua', { { trigger = 'bad', desc = '', body = '${1:' } }) or s.get('lua').bad ~= nil)
   vim.bo.modified = false
 end)
 
 test('esnip in the editor', function()
-  local c = child_nvim(('vim.cmd("filetype plugin on") require("esnip").setup({ dir = %q }) require("ecomp").setup({})')
-  :format(tmp .. '/mine2'))
+  local c = child_nvim(('vim.cmd("filetype plugin on") require("esnip").setup({ dir = %q }) require("ecomp").setup({})'):format(tmp .. '/mine2'))
   c.lua(('vim.cmd("edit %s/h.lua") vim.bo.shiftwidth = 2 vim.bo.expandtab = true'):format(tmp))
   local function lines() return c.lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)') end
-  local function reset(l)
-    c.input('<Esc>')
-    c.lua(('vim.snippet.stop() vim.api.nvim_buf_set_lines(0, 0, -1, false, %s) vim.api.nvim_win_set_cursor(0, {1, 0})')
-    :format(vim.inspect(l)))
-  end
-  c.input('ifn')
-  c.input('<Tab>')
+  local function reset(l) c.input('<Esc>') c.lua(('vim.snippet.stop() vim.api.nvim_buf_set_lines(0, 0, -1, false, %s) vim.api.nvim_win_set_cursor(0, {1, 0})'):format(vim.inspect(l))) end
+  c.input('ifn') c.input('<Tab>')
   check('tab expands trigger', vim.deep_equal(lines(), { 'local function name()', '  ', 'end' }), lines())
-  c.input('add')
-  c.input('<Tab>')
-  c.input('a, b')
-  c.input('<Tab>')
-  c.input('return a + b')
+  c.input('add') c.input('<Tab>') c.input('a, b') c.input('<Tab>') c.input('return a + b')
   check('placeholders jump', vim.deep_equal(lines(), { 'local function add(a, b)', '  return a + b', 'end' }), lines())
-  reset({ '' })
-  c.input('ilocal x')
-  c.input('<Tab>')
+  reset({ '' }) c.input('ilocal x') c.input('<Tab>')
   check('tab stays tab otherwise', vim.trim(lines()[1]) == 'local x', lines())
-  reset({ '  print(1)', '  print(2)' })
-  c.input('Vj')
-  c.lua('require("esnip").wrap("if")')
-  vim.wait(300)
-  check('wrap selection', vim.deep_equal(lines(), { '  if condition then', '    print(1)', '    print(2)', '  end' }),
-    lines())
+  reset({ '  print(1)', '  print(2)' }) c.input('Vj') c.lua('require("esnip").wrap("if")') vim.wait(300)
+  check('wrap selection', vim.deep_equal(lines(), { '  if condition then', '    print(1)', '    print(2)', '  end' }), lines())
   -- create from a selection, name it, add a placeholder, save, use
-  reset({ '    local path = "$HOME"', '    print(path)' })
-  c.input('Vj')
-  c.lua('vim.cmd("normal! \\27") vim.cmd("1,2Esnip add")')
+  reset({ '    local path = "$HOME"', '    print(path)' }) c.input('Vj') c.lua('vim.cmd("normal! \\27") vim.cmd("1,2Esnip add")')
   check('editor opens', lines()[2] == 'snippet trigger Description' and lines()[3] == '\tlocal path = "\\$HOME"', lines())
   c.lua('vim.api.nvim_buf_set_lines(0, 1, 2, false, { "snippet hp Home path" })')
-  c.lua('vim.api.nvim_win_set_cursor(0, { 3, 7 })')
-  c.input('ve<CR>')
-  c.lua('vim.api.nvim_win_set_cursor(0, { 4, 7 })')
-  c.input('ve<CR>')
+  c.lua('vim.api.nvim_win_set_cursor(0, { 3, 7 })') c.input('ve<CR>')
+  c.lua('vim.api.nvim_win_set_cursor(0, { 4, 7 })') c.input('ve<CR>')
   check('placeholder and mirror', lines()[3] == '\tlocal ${1:path} = "\\$HOME"' and lines()[4] == '\tprint($1)', lines())
-  c.input(':w<CR>')
-  vim.wait(300)
-  reset({ '' })
-  c.input('ihp')
-  c.input('<Tab>')
+  c.input(':w<CR>') vim.wait(300)
+  reset({ '' }) c.input('ihp') c.input('<Tab>')
   check('new snippet works', vim.deep_equal(lines(), { 'local path = "$HOME"', 'print(path)' }), lines())
   c.stop()
 end)
@@ -954,28 +745,19 @@ test('epick', function()
   write(tmp .. '/pick/docs/malpha.md', 'x\n')
   vim.cmd.cd(tmp .. '/pick')
   vim.cmd('enew!')
-  local function shown()
-    local st = p.state()
-    return st and vim.tbl_map(function(e) return e.item.text end, st.shown) or {}
-  end
+  local function shown() local st = p.state() return st and vim.tbl_map(function(e) return e.item.text end, st.shown) or {} end
   local function open(name, q)
     p.open(name, { query = q })
-    vim.wait(4000, function()
-      local st = p.state()
-      return st and not st.loading and #st.shown > 0
-    end, 20)
+    vim.wait(4000, function() local st = p.state() return st and not st.loading and #st.shown > 0 end, 20)
   end
   open('files', 'alpha')
   check('file ranking', shown()[1] == 'src/alpha_main.lua' or shown()[1] == 'docs/malpha.md', shown())
   p.close()
-  local ranked = p.rank(
-  { { text = 'docs/malpha.md', file = '/x/docs/malpha.md' }, { text = 'src/alpha_main.lua', file = '/x/src/alpha_main.lua' } },
-    'alpha')
+  local ranked = p.rank({ { text = 'docs/malpha.md', file = '/x/docs/malpha.md' }, { text = 'src/alpha_main.lua', file = '/x/src/alpha_main.lua' } }, 'alpha')
   check('basename start wins', ranked[1].item.text == 'src/alpha_main.lua', shown())
   local boosted = p.rank({ { text = 'aa.lua' }, { text = 'ab.lua', boost = 500 } }, 'a')
   check('boost ranks first', boosted[1].item.text == 'ab.lua')
-  p.visit('/x/often')
-  p.visit('/x/often')
+  p.visit('/x/often') p.visit('/x/often')
   check('frecency', p.frecency('/x/often') > p.frecency('/x/never'))
   open('grep', 'needle')
   check('grep', shown()[1] and shown()[1]:find('beta.txt:1'), shown())
@@ -983,41 +765,24 @@ test('epick', function()
   open('todo')
   check('todo', shown()[1] and shown()[1]:find('TODO: fix this'), shown())
   p.close()
-  open('smart', '#needle')
-  vim.wait(2000, function() return (shown()[1] or ''):find('needle') ~= nil end)
+  open('smart', '#needle') vim.wait(2000, function() return (shown()[1] or ''):find('needle') ~= nil end)
   check('grep prefix', (shown()[1] or ''):find('needle'), shown())
   p.close()
-  open('smart', '>Epic')
-  vim.wait(2000, function() return (shown()[1] or '') == 'Epick' end)
+  open('smart', '>Epic') vim.wait(2000, function() return (shown()[1] or '') == 'Epick' end)
   check('command prefix', shown()[1] == 'Epick', shown())
   p.close()
-  check('closed cleanly',
-    p.state() == nil and
-    #vim.tbl_filter(
-    function(w) return api.nvim_win_get_config(w).relative ~= '' and api.nvim_win_get_config(w).zindex == 60 end,
-      api.nvim_list_wins()) == 0)
+  check('closed cleanly', p.state() == nil and #vim.tbl_filter(function(w) return api.nvim_win_get_config(w).relative ~= '' and api.nvim_win_get_config(w).zindex == 60 end, api.nvim_list_wins()) == 0)
   local c = child_nvim('require("epick").setup({ backend = "builtin" }) vim.cmd("filetype on")')
   c.lua(('vim.cmd.cd(%q)'):format(tmp .. '/pick'))
-  c.input('  ')
-  vim.wait(600)
-  c.input('beta')
-  vim.wait(300)
-  c.input('<CR>')
-  check('smart open', c.lua('return vim.api.nvim_buf_get_name(0)'):find('beta.txt'),
-    c.lua('return vim.api.nvim_buf_get_name(0)'))
-  c.input('<Esc>')
-  c.input(' fl')
-  c.input('needle')
-  c.input('<CR>')
+  c.input('  ') vim.wait(600) c.input('beta') vim.wait(300) c.input('<CR>')
+  check('smart open', c.lua('return vim.api.nvim_buf_get_name(0)'):find('beta.txt'), c.lua('return vim.api.nvim_buf_get_name(0)'))
+  c.input('<Esc>') c.input(' fl') c.input('needle') c.input('<CR>')
   check('lines picker', c.lua('return vim.api.nvim_get_current_line()') == 'needle here')
   c.lua([[_G.r = {} vim.ui.select({ 'one', 'two' }, {}, function(x, i) _G.r = { x, i } end)]])
-  vim.wait(200)
-  c.input('tw')
-  c.input('<CR>')
+  vim.wait(200) c.input('tw') c.input('<CR>')
   check('ui.select', vim.deep_equal(c.lua('return _G.r'), { 'two', 2 }), c.lua('return _G.r'))
   c.lua([[_G.r = 'unset' vim.ui.select({ 'one' }, {}, function(x) _G.r = x == nil and 'cancel' or x end)]])
-  vim.wait(200)
-  c.input('<Esc>')
+  vim.wait(200) c.input('<Esc>')
   check('ui.select cancel', c.lua('return _G.r') == 'cancel', c.lua('return _G.r'))
   c.stop()
   vim.cmd.cd(tmp)
@@ -1026,20 +791,8 @@ end)
 test('ecomp score offsets', function()
   local c = require('ecomp')
   local function entry(label, tag, kind)
-    return {
-      word = label,
-      user_data = {
-        nvim = {
-          lsp = {
-            completion_item = {
-              label = label,
-              kind = kind,
-              labelDetails = tag and { description = tag } or nil
-            }
-          }
-        }
-      }
-    }
+    return { word = label, user_data = { nvim = { lsp = { completion_item = { label = label, kind = kind,
+      labelDetails = tag and { description = tag } or nil } } } } }
   end
   local lsp, buf = entry('value_a', nil, 6), entry('value_b', '[buf]', 1)
   c.setup({ score_offset = { buffer = 500 } })
@@ -1048,8 +801,7 @@ test('ecomp score offsets', function()
   check('score function', c.compare(buf, lsp, 'val'))
   c.setup({})
   check('default order', c.compare(lsp, buf, 'val'))
-  c.status()
-  vim.cmd('close')
+  c.status() vim.cmd('close')
 end)
 
 test('health and palette', function()
@@ -1064,109 +816,58 @@ test('health and palette', function()
 end)
 
 local function debugger_scenarios()
-  local d = require('ebug')
-  d.setup({ persist_breakpoints = false })
-  local function text(ft)
-    for _, b in ipairs(api.nvim_list_bufs()) do if vim.bo[b].filetype == ft then return table.concat(
-        api.nvim_buf_get_lines(b, 0, -1, false), '\n') end end
-    return ''
-  end
-  local function wait(label, fn) check(vim.env.WHICH .. ': ' .. label, vim.wait(20000, fn, 50),
-      text('ebug') .. text('ebug-repl')) end
-  local function go(name, content, line, ftype, expect)
-    local path = tmp .. '/dbg/' .. name
-    vim.fn.mkdir(tmp .. '/dbg', 'p')
-    vim.fn.writefile(content, path)
-    vim.cmd('silent! only')
-    vim.cmd('edit! ' .. path)
-    d.clear_breakpoints()
-    api.nvim_win_set_cursor(0, { line, 0 })
-    d.toggle_breakpoint()
-    for _, b in ipairs(api.nvim_list_bufs()) do if vim.bo[b].filetype == 'ebug-repl' then api.nvim_buf_set_lines(b, 0, -2,
-          false, {}) end end
-    d.start({ name = name, type = ftype, request = 'launch', program = path, cwd = tmp .. '/dbg' })
-  end
-  if vim.env.WHICH == 'lua' then
-    go('n.lua',
-      { 'local M = {}', 'local base = 10', 'function M.add(a, b)', '  local t = { a, b }', '  local total = a + b + base',
-        '  return total', 'end', 'local r = M.add(2, 3)', 'print("result", r)',
-        'vim.schedule(function() print("later") end)' }, 5, 'nlua')
-    wait('stops with locals',
-      function()
-        local p = text('ebug')
-        return p:find('a = 2') and p:find('t = table %(2 items%)')
-      end)
-    wait('stack', function() return text('ebug'):find('main chunk') ~= nil end)
-    local out
-    d.eval('a * 100 + base')
-    wait('eval', function() return text('ebug-repl'):find('210') end)
-    local ref
-    d.step_over()
-    wait('step over', function() return text('ebug'):find('total = 15') end)
-    d.step_out()
-    wait('step out', function() return text('ebug'):find('stopped: step') and text('ebug'):find('n.lua:9') end)
-    d.continue()
-    wait('finishes', function() return d._session() == nil end)
-    wait('output', function()
-      local r = text('ebug-repl')
-      return r:find('result\t15') and r:find('later')
-    end)
-    go('e.lua', { 'local x = { name = "n" }', 'local y = x.missing.field' }, 1, 'nlua')
-    wait('bp line 1', function() return text('ebug'):find('stopped: breakpoint') end)
-    d.continue()
-    wait('exception stops',
-      function() return text('ebug'):find('stopped: ') and text('ebug'):find('attempt to index') end)
-    d.continue()
-    wait('ends after error', function() return d._session() == nil end)
-    go('s.lua', { 'local n = 1', 'local m = n + 1', 'print(m)' }, 2, 'nlua')
-    wait('stop', function() return text('ebug'):find('n = 1') end)
-    d.set_variable(11, 'n', '1', '41')
-    wait('set variable', function() return text('ebug'):find('n = 41') end)
-    d.continue()
-    wait('new value used', function() return text('ebug-repl'):find('42') and d._session() == nil end)
-  else
-    go('c.lisp',
-      { '(defun add (a b)', '  (let ((total (+ a b))', '        (items (list a b)))', '    (format t "adding~%")',
-        '    (values total items)))', '', '(defun main ()', '  (let ((r (add 2 3)))', '    (format t "result ~a~%" r)',
-        '    r))', '', '(main)' }, 4, 'sbcl')
-    wait('stops with locals',
-      function()
-        local p = text('ebug')
-        return p:find('a = 2') and p:find('total = 5') and p:find('items = %(2 3%)')
-      end)
-    wait('stack', function() return text('ebug'):find('add') and text('ebug'):find('main') end)
-    d.eval('(* total 100)')
-    wait('eval', function() return text('ebug-repl'):find('500') end)
-    d.step_over()
-    wait('step over', function() return text('ebug'):find('stopped: step') and text('ebug'):find('c.lisp:5') end)
-    d.step_out()
-    wait('step out', function() return text('ebug'):find('r = 5') and text('ebug'):find('c.lisp:9') end)
-    d.continue()
-    wait('finishes', function() return d._session() == nil end)
-    wait('output', function()
-      local r = text('ebug-repl')
-      return r:find('adding') and r:find('result 5')
-    end)
-    go('e.lisp', { '(defun boom (x)', '  (car x))', '(boom 5)' }, 2, 'sbcl')
-    wait('bp', function() return text('ebug'):find('x = 5') end)
-    d.continue()
-    wait('error stops', function() return text('ebug'):find('not of type') or text('ebug'):find('LIST') end)
-    d.continue()
-    wait('ends', function() return d._session() == nil end)
-  end
+local d = require('ebug') d.setup({ persist_breakpoints = false })
+local function text(ft) for _, b in ipairs(api.nvim_list_bufs()) do if vim.bo[b].filetype == ft then return table.concat(api.nvim_buf_get_lines(b, 0, -1, false), '\n') end end return '' end
+local function wait(label, fn) check(vim.env.WHICH .. ': ' .. label, vim.wait(20000, fn, 50), text('ebug') .. text('ebug-repl')) end
+local function go(name, content, line, ftype, expect)
+  local path = tmp .. '/dbg/' .. name
+  vim.fn.mkdir(tmp .. '/dbg', 'p') vim.fn.writefile(content, path)
+  vim.cmd('silent! only') vim.cmd('edit! ' .. path)
+  d.clear_breakpoints()
+  api.nvim_win_set_cursor(0, { line, 0 })
+  d.toggle_breakpoint()
+  for _, b in ipairs(api.nvim_list_bufs()) do if vim.bo[b].filetype == 'ebug-repl' then api.nvim_buf_set_lines(b, 0, -2, false, {}) end end
+  d.start({ name = name, type = ftype, request = 'launch', program = path, cwd = tmp .. '/dbg' })
+end
+if vim.env.WHICH == 'lua' then
+  go('n.lua', { 'local M = {}', 'local base = 10', 'function M.add(a, b)', '  local t = { a, b }', '  local total = a + b + base', '  return total', 'end', 'local r = M.add(2, 3)', 'print("result", r)', 'vim.schedule(function() print("later") end)' }, 5, 'nlua')
+  wait('stops with locals', function() local p = text('ebug') return p:find('a = 2') and p:find('t = table %(2 items%)') end)
+  wait('stack', function() return text('ebug'):find('main chunk') ~= nil end)
+  local out
+  d.eval('a * 100 + base') wait('eval', function() return text('ebug-repl'):find('210') end)
+  local ref
+  d.step_over() wait('step over', function() return text('ebug'):find('total = 15') end)
+  d.step_out() wait('step out', function() return text('ebug'):find('stopped: step') and text('ebug'):find('n.lua:9') end)
+  d.continue() wait('finishes', function() return d._session() == nil end)
+  wait('output', function() local r = text('ebug-repl') return r:find('result\t15') and r:find('later') end)
+  go('e.lua', { 'local x = { name = "n" }', 'local y = x.missing.field' }, 1, 'nlua')
+  wait('bp line 1', function() return text('ebug'):find('stopped: breakpoint') end)
+  d.continue() wait('exception stops', function() return text('ebug'):find('stopped: ') and text('ebug'):find('attempt to index') end)
+  d.continue() wait('ends after error', function() return d._session() == nil end)
+  go('s.lua', { 'local n = 1', 'local m = n + 1', 'print(m)' }, 2, 'nlua')
+  wait('stop', function() return text('ebug'):find('n = 1') end)
+  d.set_variable(11, 'n', '1', '41')
+  wait('set variable', function() return text('ebug'):find('n = 41') end)
+  d.continue() wait('new value used', function() return text('ebug-repl'):find('42') and d._session() == nil end)
+else
+  go('c.lisp', { '(defun add (a b)', '  (let ((total (+ a b))', '        (items (list a b)))', '    (format t "adding~%")', '    (values total items)))', '', '(defun main ()', '  (let ((r (add 2 3)))', '    (format t "result ~a~%" r)', '    r))', '', '(main)' }, 4, 'sbcl')
+  wait('stops with locals', function() local p = text('ebug') return p:find('a = 2') and p:find('total = 5') and p:find('items = %(2 3%)') end)
+  wait('stack', function() return text('ebug'):find('add') and text('ebug'):find('main') end)
+  d.eval('(* total 100)') wait('eval', function() return text('ebug-repl'):find('500') end)
+  d.step_over() wait('step over', function() return text('ebug'):find('stopped: step') and text('ebug'):find('c.lisp:5') end)
+  d.step_out() wait('step out', function() return text('ebug'):find('r = 5') and text('ebug'):find('c.lisp:9') end)
+  d.continue() wait('finishes', function() return d._session() == nil end)
+  wait('output', function() local r = text('ebug-repl') return r:find('adding') and r:find('result 5') end)
+  go('e.lisp', { '(defun boom (x)', '  (car x))', '(boom 5)' }, 2, 'sbcl')
+  wait('bp', function() return text('ebug'):find('x = 5') end)
+  d.continue() wait('error stops', function() return text('ebug'):find('not of type') or text('ebug'):find('LIST') end)
+  d.continue() wait('ends', function() return d._session() == nil end)
+end
 end
 
-test('debug neovim lua', function()
-  vim.env.WHICH = 'lua'
-  debugger_scenarios()
-  require('ebug').close_ui()
-end)
+test('debug neovim lua', function() vim.env.WHICH = 'lua' debugger_scenarios() require('ebug').close_ui() end)
 if vim.fn.executable('sbcl') == 1 then
-  test('debug common lisp', function()
-    vim.env.WHICH = 'lisp'
-    debugger_scenarios()
-    require('ebug').close_ui()
-  end)
+  test('debug common lisp', function() vim.env.WHICH = 'lisp' debugger_scenarios() require('ebug').close_ui() end)
 else
   print('skipping Common Lisp debugger test')
 end
@@ -1191,21 +892,17 @@ test('saved breakpoints', function()
   write(tmp .. '/bp.lua', 'local a = 1\nlocal b = 2\n')
   d.setup({ persist_breakpoints = true })
   d.clear_breakpoints()
-  vim.cmd.edit(tmp .. '/bp.lua')
-  api.nvim_win_set_cursor(0, { 2, 0 })
-  d.toggle_breakpoint()
-  d.save()
+  vim.cmd.edit(tmp .. '/bp.lua') api.nvim_win_set_cursor(0, { 2, 0 })
+  d.toggle_breakpoint() d.save()
   vim.cmd('bwipe!')
   package.loaded.ebug = nil
-  d = require('ebug')
-  d.setup({ persist_breakpoints = true })
+  d = require('ebug') d.setup({ persist_breakpoints = true })
   vim.cmd.edit(tmp .. '/bp.lua')
   d.breakpoints_to_qf()
   local q = vim.fn.getqflist()
   check('restored', #q == 1 and q[1].lnum == 2, q)
   vim.cmd('cclose')
-  d.clear_breakpoints()
-  d.save()
+  d.clear_breakpoints() d.save()
 end)
 
 test('epick advanced', function()
@@ -1225,101 +922,64 @@ test('epick advanced', function()
   write(root .. '/two.txt', 'needle text\n')
   write(root .. '/.hidden', 'x\n')
   sh({ 'git', 'init', '-q' }, root)
-  sh({ 'git', 'config', 'user.email', 't@t' }, root)
-  sh({ 'git', 'config', 'user.name', 't' }, root)
-  sh({ 'git', 'add', 'one.lua' }, root)
-  sh({ 'git', 'commit', '-qm', 'first commit' }, root)
+  sh({ 'git', 'config', 'user.email', 't@t' }, root) sh({ 'git', 'config', 'user.name', 't' }, root)
+  sh({ 'git', 'add', 'one.lua' }, root) sh({ 'git', 'commit', '-qm', 'first commit' }, root)
   write(root .. '/one.lua', 'local a = 1\nlocal b = 2\nlocal needle = 30\n')
 
-  local c = child_nvim(
-  'vim.o.columns, vim.o.lines = 80, 30 vim.cmd("filetype on") require("epick").setup({ backend = "builtin" })')
+  local c = child_nvim('vim.o.columns, vim.o.lines = 80, 30 vim.cmd("filetype on") require("epick").setup({ backend = "builtin" })')
   c.lua(('vim.cmd.cd(%q)'):format(root))
-  local function state()
-    return c.lua([[local s = require('epick').state()
+  local function state() return c.lua([[local s = require('epick').state()
     if not s then return { open = false } end
     local preview = s.preview_win and vim.api.nvim_win_is_valid(s.preview_win)
     return { open = true, preview = preview and true or false, sel = s.sel,
       lines = preview and vim.api.nvim_buf_get_lines(s.preview_buf, 0, -1, false) or {},
       row = preview and vim.api.nvim_win_get_cursor(s.preview_win)[1] or 0,
-      shown = vim.tbl_map(function(e) return e.item.text end, s.shown) }]])
-  end
-  local function open(name)
-    c.lua(('require("epick").open(%q)'):format(name))
-    vim.wait(500)
-  end
+      shown = vim.tbl_map(function(e) return e.item.text end, s.shown) }]]) end
+  local function open(name) c.lua(('require("epick").open(%q)'):format(name)) vim.wait(500) end
   open('files')
   check('preview on a narrow screen', state().preview == true, state())
-  c.input('<M-p>')
-  check('preview off', state().preview == false)
-  c.input('<M-p>')
-  check('preview on', state().preview == true)
-  c.input('<C-l>')
-  c.input('<C-l>')
-  c.input('<C-l>')
-  check('layouts cycle', state().open and state().preview)
+  c.input('<M-p>') check('preview off', state().preview == false)
+  c.input('<M-p>') check('preview on', state().preview == true)
+  c.input('<C-l>') c.input('<C-l>') c.input('<C-l>') check('layouts cycle', state().open and state().preview)
   check('hidden listed', vim.list_contains(state().shown, '.hidden'), state().shown)
-  c.input('<M-h>')
-  vim.wait(300)
-  check('hidden toggled', not vim.list_contains(state().shown, '.hidden'), state().shown)
-  c.input('one:3')
-  check('file:line preview', state().row == 3 and state().shown[1] == 'one.lua', state())
+  c.input('<M-h>') vim.wait(300) check('hidden toggled', not vim.list_contains(state().shown, '.hidden'), state().shown)
+  c.input('one:3') check('file:line preview', state().row == 3 and state().shown[1] == 'one.lua', state())
   c.input('<CR>')
   check('opens at line', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 3)
-  open('files')
-  c.input('<C-Up>')
-  check('query history', c.lua('return vim.api.nvim_get_current_line()') == 'one:3',
-    c.lua('return vim.api.nvim_get_current_line()'))
+  open('files') c.input('<C-Up>')
+  check('query history', c.lua('return vim.api.nvim_get_current_line()') == 'one:3', c.lua('return vim.api.nvim_get_current_line()'))
   c.input('<Esc>')
-  open('grep')
-  c.input('needle -- *.txt')
-  vim.wait(600)
+  open('grep') c.input('needle -- *.txt') vim.wait(600)
   check('grep glob', #state().shown == 1 and state().shown[1]:find('two.txt'), state().shown)
   c.input('<Esc>')
-  open('grep')
-  c.input('needle')
-  vim.wait(600)
-  c.input('<C-g>')
-  c.input('txt')
+  open('grep') c.input('needle') vim.wait(600)
+  c.input('<C-g>') c.input('txt')
   check('refine', #state().shown == 1 and state().shown[1]:find('two.txt'), state().shown)
   c.input('<Esc>')
   open('git_status')
   c.input('one')
   check('diff preview', table.concat(state().lines, '\n'):find('+local needle = 30', 1, true), state().lines)
-  c.input('<M-s>')
-  vim.wait(500)
+  c.input('<M-s>') vim.wait(500)
   check('stage from picker', sh({ 'git', 'diff', '--cached', '--name-only' }, root) == 'one.lua\n')
   c.input('<Esc>')
   open('git_log')
   check('commit preview', table.concat(state().lines, '\n'):find('first commit'), state())
   c.input('<Esc>')
-  open('files')
-  c.input('new/made.txt')
-  c.input('<C-e>')
-  vim.wait(300)
+  open('files') c.input('new/made.txt') c.input('<C-e>') vim.wait(300)
   check('create from query', c.lua('return vim.api.nvim_buf_get_name(0)'):find('new/made.txt'))
   c.input('<Esc>')
-  open('files')
-  c.input('<C-a>')
-  c.input('<CR>')
-  vim.wait(300)
+  open('files') c.input('<C-a>') c.input('<CR>') vim.wait(300)
   check('open all marked', c.lua('return #vim.fn.getbufinfo({ buflisted = 1 })') >= 3)
-  open('help')
-  c.input('^options$')
-  vim.wait(300)
+  open('help') c.input('^options$') vim.wait(300)
   check('help preview', #state().lines > 20, #state().lines)
   c.input('<Esc>')
   c.lua('vim.cmd.colorscheme("default")')
-  open('colorschemes')
-  c.input('blue')
-  vim.wait(300)
+  open('colorschemes') c.input('blue') vim.wait(300)
   local during = c.lua('return vim.g.colors_name')
   c.input('<Esc>')
   check('colorscheme live preview', during == 'blue' and c.lua('return vim.g.colors_name') == 'default', during)
-  c.lua(
-  [[_G.v = { fn = print } vim.ui.select({ _G.v }, { format_item = function() return 'pick me' end }, function(x) _G.same = x == _G.v end)]])
-  vim.wait(300)
-  c.input('pick')
-  c.input('<CR>')
+  c.lua([[_G.v = { fn = print } vim.ui.select({ _G.v }, { format_item = function() return 'pick me' end }, function(x) _G.same = x == _G.v end)]])
+  vim.wait(300) c.input('pick') c.input('<CR>')
   check('select returns the original value', c.lua('return _G.same') == true)
   c.stop()
   for _, name in ipairs({ 'quickfix', 'jumps', 'command_history', 'search_history', 'directories', 'git_branches',
@@ -1346,9 +1006,7 @@ test('picker never fails on directories', function()
     check(cmd, ok and p.state() ~= nil, e)
     p.close()
   end
-  vim.fn.mkdir(tmp .. '/gone', 'p')
-  vim.cmd.cd(tmp .. '/gone')
-  vim.fn.delete(tmp .. '/gone', 'd')
+  vim.fn.mkdir(tmp .. '/gone', 'p') vim.cmd.cd(tmp .. '/gone') vim.fn.delete(tmp .. '/gone', 'd')
   local ok, e = pcall(p.open, 'files')
   vim.wait(200)
   check('deleted cwd', ok, e)
@@ -1358,8 +1016,7 @@ end)
 
 test('images', function()
   local image = require('epack.image')
-  local function be(n) return string.char(math.floor(n / 16777216) % 256, math.floor(n / 65536) % 256,
-      math.floor(n / 256) % 256, n % 256) end
+  local function be(n) return string.char(math.floor(n / 16777216) % 256, math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256) end
   local png = tmp .. '/img/pic.png'
   write(png, '\137PNG\r\n\26\n' .. be(13) .. 'IHDR' .. be(200) .. be(100) .. '\8\2\0\0\0' .. be(0))
   check('png size', vim.deep_equal({ image.size(png) }, { 200, 100 }), { image.size(png) })
@@ -1371,9 +1028,7 @@ test('images', function()
   local win = api.nvim_open_win(buf, false, { relative = 'editor', row = 1, col = 1, width = 40, height = 20 })
   image.preview(png, buf, win)
   local all = table.concat(sent)
-  check('kitty places the image',
-    all:find('\27_Ga=T,f=100,t=f', 1, true) and all:find(vim.base64.encode(png), 1, true) and
-    all:find('c=40,r=10', 1, true), all)
+  check('kitty places the image', all:find('\27_Ga=T,f=100,t=f', 1, true) and all:find(vim.base64.encode(png), 1, true) and all:find('c=40,r=10', 1, true), all)
   image.clear()
   check('kitty removes it', sent[#sent]:find('a=d', 1, true))
   -- a stand-in ueberzugpp records the commands it is sent
@@ -1382,12 +1037,10 @@ test('images', function()
   local path = vim.env.PATH
   vim.env.PATH = tmp .. '/bin:' .. path
   image.config = { backend = 'ueberzug', cell_ratio = 2 }
-  image.preview(png, buf, win)
-  image.clear()
+  image.preview(png, buf, win) image.clear()
   vim.wait(1000, function() return (read(tmp .. '/ueberzug.log') or ''):find('remove') ~= nil end)
   local log = read(tmp .. '/ueberzug.log') or ''
-  check('ueberzug add and remove',
-    log:find('"add"') and log:find('pic.png') and log:find('max_width') and log:find('"remove"'), log)
+  check('ueberzug add and remove', log:find('"add"') and log:find('pic.png') and log:find('max_width') and log:find('"remove"'), log)
   vim.env.PATH = path
   image.config = { backend = false, cell_ratio = 2 }
   image.preview(png, buf, win)
@@ -1397,25 +1050,19 @@ test('images', function()
 end)
 
 test('epick with skim', function()
-  if vim.fn.executable('sk') == 0 then
-    print('skipping skim tests')
-    return
-  end
+  if vim.fn.executable('sk') == 0 then print('skipping skim tests') return end
   local root = tmp .. '/skim'
   write(root .. '/alpha.lua', 'local a = 1\nlocal needle = 2\nreturn a\n')
   write(root .. '/beta.txt', 'needle in text\n')
   write(root .. '/gamma.md', '# g\n')
-  local c = child_nvim(
-  'vim.o.columns, vim.o.lines = 120, 36 vim.cmd("filetype on") require("epick").setup({ backend = "skim" })')
+  local c = child_nvim('vim.o.columns, vim.o.lines = 120, 36 vim.cmd("filetype on") require("epick").setup({ backend = "skim" })')
   c.lua(('vim.cmd.cd(%q)'):format(root))
-  local function state()
-    return c.lua([[local s = require('epack.skim').state()
+  local function state() return c.lua([[local s = require('epack.skim').state()
     if not s or not vim.api.nvim_buf_is_valid(s.buf) then return { open = false } end
     local preview = s.preview_win and vim.api.nvim_win_is_valid(s.preview_win)
     return { open = true, preview = preview and true or false, focus = s.focus,
       lines = preview and vim.api.nvim_buf_get_lines(s.preview_buf, 0, -1, false) or {},
-      term = vim.api.nvim_buf_get_lines(s.buf, 0, -1, false) }]])
-  end
+      term = vim.api.nvim_buf_get_lines(s.buf, 0, -1, false) }]]) end
   local function open(args)
     c.lua(('require("epick").open(%s)'):format(args))
     vim.wait(5000, function() return state().open and state().focus ~= '' end, 50)
@@ -1423,95 +1070,55 @@ test('epick with skim', function()
   end
   local function name() return c.lua('return vim.api.nvim_buf_get_name(0)') end
   local function closed() return vim.wait(4000, function() return not state().open end, 50) end
-  local function typed(keys)
-    c.input(keys)
-    vim.wait(350)
-  end
+  local function typed(keys) c.input(keys) vim.wait(350) end
 
   open('"files"')
   check('skim runs', table.concat(state().term, '\n'):find('alpha.lua'), state())
   typed('beta')
   check('preview follows focus', state().lines[1] == 'needle in text', state())
-  typed('<CR>')
-  closed()
+  typed('<CR>') closed()
   check('skim opens the file', name() == root .. '/beta.txt', name())
-  open('"files"')
-  typed('alpha:2')
-  typed('<M-p>')
-  check('skim preview off', state().preview == false)
-  typed('<M-p>')
-  check('skim preview on', state().preview == true)
-  typed('<Esc>')
-  closed()
+  open('"files"') typed('alpha:2')
+  typed('<M-p>') check('skim preview off', state().preview == false)
+  typed('<M-p>') check('skim preview on', state().preview == true)
+  typed('<Esc>') closed()
   check('skim cancel', not state().open and name() == root .. '/beta.txt')
-  open('"files"')
-  typed('gamma')
-  typed('<C-v>')
-  closed()
+  open('"files"') typed('gamma') typed('<C-v>') closed()
   check('skim vsplit', c.lua('return #vim.api.nvim_list_wins()') == 2 and name():find('gamma.md'), name())
   c.lua('vim.cmd("only")')
-  open('"files"')
-  typed('<C-a>')
-  typed('<C-q>')
-  closed()
+  open('"files"') typed('<C-a>') typed('<C-q>') closed()
   vim.wait(300)
   check('skim quickfix', c.lua('return #vim.fn.getqflist()') == 3, c.lua('return #vim.fn.getqflist()'))
   c.lua('vim.cmd("cclose")')
-  open('"files"')
-  typed('new/thing.lua')
-  typed('<C-e>')
-  closed()
-  vim.wait(300)
+  open('"files"') typed('new/thing.lua') typed('<C-e>') closed() vim.wait(300)
   check('skim create', name() == root .. '/new/thing.lua', name())
   c.lua('vim.cmd("enew!")')
   open('"grep", { query = "needle" }')
   vim.wait(3000, function() return state().focus:find('needle') ~= nil end, 50)
   check('skim live grep', table.concat(state().term, '\n'):find('beta.txt:1'), state())
-  typed('<C-g>')
-  typed('alpha')
-  typed('<CR>')
-  closed()
-  vim.wait(200)
-  check('grep then filter', name() == root .. '/alpha.lua' and c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 2,
-    name())
+  typed('<C-g>') typed('alpha') typed('<CR>') closed() vim.wait(200)
+  check('grep then filter', name() == root .. '/alpha.lua' and c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 2, name())
   open('"grep", { query = "needle -- *.txt" }')
   vim.wait(3000, function() return state().focus:find('beta') ~= nil end, 50)
   check('skim grep glob', not table.concat(state().term, '\n'):find('alpha.lua'), state().term)
-  typed('<Esc>')
-  closed()
-  c.lua(
-  [[_G.v = { fn = print } vim.ui.select({ 'first', _G.v }, { format_item = function(x) return type(x) == 'string' and x or 'pick me' end }, function(x, i) _G.got = { same = x == _G.v, i = i } end)]])
+  typed('<Esc>') closed()
+  c.lua([[_G.v = { fn = print } vim.ui.select({ 'first', _G.v }, { format_item = function(x) return type(x) == 'string' and x or 'pick me' end }, function(x, i) _G.got = { same = x == _G.v, i = i } end)]])
   vim.wait(3000, function() return state().open and state().focus ~= '' end, 50)
-  typed('pick')
-  typed('<CR>')
-  closed()
-  vim.wait(300)
+  typed('pick') typed('<CR>') closed() vim.wait(300)
   check('skim ui.select', c.lua('return _G.got and _G.got.same and _G.got.i') == 2, c.lua('return _G.got'))
   c.lua([[_G.cancel = false vim.ui.select({ 'x' }, {}, function(x) _G.cancel = x == nil end)]])
   vim.wait(3000, function() return state().open and state().focus ~= '' end, 50)
-  typed('<Esc>')
-  closed()
-  vim.wait(300)
+  typed('<Esc>') closed() vim.wait(300)
   check('skim ui.select cancel', c.lua('return _G.cancel'))
   open('"files", { cwd = "/no/such/dir" }')
   check('skim bad directory', state().open and table.concat(state().term, '\n'):find('alpha.lua'), state())
-  typed('<Esc>')
-  closed()
+  typed('<Esc>') closed()
   c.lua(('vim.cmd("only | edit! %s/alpha.lua")'):format(root))
-  open('"smart"')
-  typed(':3')
-  typed('<CR>')
-  closed()
-  vim.wait(300)
+  open('"smart"') typed(':3') typed('<CR>') closed() vim.wait(300)
   check('skim goto line', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 3 and name():find('alpha.lua'), name())
-  open('"smart"')
-  typed('#')
-  vim.wait(500)
-  typed('needle')
-  vim.wait(500)
+  open('"smart"') typed('#') vim.wait(500) typed('needle') vim.wait(500)
   check('skim grep prefix', table.concat(state().term, '\n'):find('alpha.lua:2'), state().term)
-  typed('<Esc>')
-  closed()
+  typed('<Esc>') closed()
   c.stop()
 end)
 
@@ -1539,14 +1146,10 @@ test('popups', function()
   check('share of the screen', (p.limits()) == 58, { p.limits() })
   p.setup({})
 
-  local child = child_nvim(
-  'vim.cmd("filetype on") require("ecomp").setup({}) require("epack.popups").setup({ doc_width = 30, doc_height = 3 })')
+  local child = child_nvim('vim.cmd("filetype on") require("ecomp").setup({}) require("epack.popups").setup({ doc_width = 30, doc_height = 3 })')
   child.lua(('vim.cmd("edit %s/pp.lua")'):format(tmp))
   vim.wait(400)
-  child.input('ifori')
-  vim.wait(500)
-  child.input('<C-n>')
-  vim.wait(600)
+  child.input('ifori') vim.wait(500) child.input('<C-n>') vim.wait(600)
   local size = child.lua([[local w = vim.fn.complete_info({ 'selected' }).preview_winid
     if not w or not vim.api.nvim_win_is_valid(w) then return {} end
     return { vim.api.nvim_win_get_width(w), vim.api.nvim_win_get_height(w) }]])
@@ -1555,33 +1158,28 @@ test('popups', function()
 end)
 
 test('eopt', function()
-  local c = child_nvim(
-  'vim.g.mapleader = nil vim.o.shiftwidth = 8 require("eopt").setup({ options = { scrolloff = 3 } })')
+  local c = child_nvim('vim.g.mapleader = nil vim.o.shiftwidth = 8 require("eopt").setup({ options = { scrolloff = 3 } })')
   check('your value kept', c.lua('return vim.o.shiftwidth') == 8)
   check('defaults applied', c.lua('return vim.o.ignorecase and vim.o.undofile and vim.o.number'))
   check('explicit override', c.lua('return vim.o.scrolloff') == 3)
   check('leader set when missing', c.lua('return vim.g.mapleader') == ' ')
-  check('report',
-    c.lua('vim.cmd("Eopt") return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\\n")'):find('shiftwidth'))
+  check('report', c.lua('vim.cmd("Eopt") return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\\n")'):find('shiftwidth'))
   c.stop()
 end)
 
 test('eauto', function()
   local c = child_nvim('vim.cmd("filetype plugin on") require("eauto").setup({ large_file = 100, autosave = true })')
-  c.lua(('vim.cmd("edit %s/deep/er/s.sh") vim.api.nvim_buf_set_lines(0, 0, -1, false, { "#!/bin/sh", "true" }) vim.cmd("write")')
-  :format(tmp))
+  c.lua(('vim.cmd("edit %s/deep/er/s.sh") vim.api.nvim_buf_set_lines(0, 0, -1, false, { "#!/bin/sh", "true" }) vim.cmd("write")'):format(tmp))
   local st = vim.uv.fs_stat(tmp .. '/deep/er/s.sh')
   check('parents made and executable', st and st.mode % 128 >= 64, st and st.mode)
-  c.lua('vim.api.nvim_buf_set_lines(0, -1, -1, false, { "# x" }) vim.cmd("enew")')
-  vim.wait(100)
+  c.lua('vim.api.nvim_buf_set_lines(0, -1, -1, false, { "# x" }) vim.cmd("enew")') vim.wait(100)
   check('autosave', read(tmp .. '/deep/er/s.sh'):find('# x'))
   write(tmp .. '/big.txt', string.rep('abc\n', 100))
   c.lua(('vim.cmd("edit %s/big.txt")'):format(tmp))
   check('large file flagged', c.lua('return vim.b.large_file == true and not vim.bo.swapfile'))
   c.lua('vim.cmd("help help")')
   check('q closes help', c.lua('return vim.fn.maparg("q", "n", false, true).buffer') == 1)
-  c.input('q')
-  check('help closed', c.lua('return vim.bo.filetype') ~= 'help')
+  c.input('q') check('help closed', c.lua('return vim.bo.filetype') ~= 'help')
   write(tmp .. '/prose.md', '# a\n')
   c.lua(('vim.cmd("edit %s/prose.md")'):format(tmp))
   check('prose wraps and spells', c.lua('return vim.wo.wrap and vim.wo.spell'))
@@ -1595,13 +1193,94 @@ test('ekey', function()
   check('disabled', c.lua('return vim.fn.maparg("<C-d>", "n")') == '')
   check('default replaced', c.lua('return vim.fn.maparg("<C-l>", "n", false, true).desc') == 'Ekey: window right')
   c.lua('vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two" })')
-  c.input('ijk')
-  check('jk leaves insert', c.lua('return vim.api.nvim_get_mode().mode') == 'n')
-  c.input('Vp')
-  c.input('<leader>V')
+  c.input('ijk') check('jk leaves insert', c.lua('return vim.api.nvim_get_mode().mode') == 'n')
+  c.input('Vp') c.input('<leader>V')
   c.lua('vim.cmd("normal! \\27") vim.cmd("Ekey")')
   local text = c.lua('return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\\n")')
   check('cheat sheet', text:find('Windows') and text:find('left alone: <leader>w', 1, true), text)
+  c.stop()
+end)
+
+test('clutter is left out', function()
+  local p = require('epick')
+  p.setup({ backend = 'builtin' })
+  local root = tmp .. '/clutter'
+  write(root .. '/keep.lua', 'x')
+  for _, d in ipairs({ '.npm', '.cargo', '.cache', 'node_modules', 'target', '.venv' }) do write(root .. '/' .. d .. '/a/junk.js', 'x') end
+  p.open('files', { cwd = root })
+  vim.wait(4000, function() return p.state() and not p.state().loading end, 20)
+  local shown = vim.tbl_map(function(e) return e.item.text end, p.state().shown)
+  check('only real files', vim.deep_equal(shown, { 'keep.lua' }), shown)
+  p.close()
+  check('shared list', vim.list_contains(require('epack.util').ignore, '.cargo'))
+end)
+
+test('smart pairs', function()
+  local c = child_nvim('vim.cmd("filetype plugin on") require("eedit").setup({})')
+  local function run(ft, start, col, keys)
+    c.input('<Esc>')
+    c.lua(('vim.cmd("enew!") vim.bo.filetype = %q vim.api.nvim_set_current_line(%q)'):format(ft, start))
+    if col >= #start then c.input('A') else c.lua(('vim.api.nvim_win_set_cursor(0, {1, %d})'):format(col)) c.input('i') end
+    c.input(keys)
+    return c.lua('return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\\n")')
+  end
+  local function expect(name, got, want) check('pairs: ' .. name, got == want, got) end
+  expect('closer already there', run('lua', 'x)', 0, '('), '(x)')
+  expect('unbalanced keeps typing', run('lua', 'f(g(x)', 5, ')'), 'f(g(x))')
+  expect('skip when balanced', run('lua', 'f(x)', 3, ')y'), 'f(x)y')
+  expect('padding', run('lua', '', 0, '{<Space>'), '{  }')
+  expect('padding deleted', run('lua', '', 0, '{<Space><BS>'), '{}')
+  expect('closing quote', run('lua', 'say "hi', 99, '"'), 'say "hi"')
+  expect('python prefix', run('python', 'x = f', 99, '"'), 'x = f""')
+  expect('html tag', run('html', '', 0, '<lt>div>a'), '<div>a</div>')
+  expect('void tag', run('html', '', 0, '<lt>br>'), '<br>')
+  expect('tags only in markup', run('lua', 'a <b', 99, '>'), 'a <b>')
+  expect('fast wrap', run('lua', '()foo(1) bar', 1, '<M-e>'), '(foo(1)) bar')
+  run('lua', '', 0, '') c.input('<Esc>') c.input('qqAf(x<Esc>q') c.input('o<Esc>') c.input('@q')
+  check('pairs: macro replay', c.lua('return vim.api.nvim_get_current_line()') == 'f(x)', c.lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)'))
+  c.stop()
+end)
+
+test('popups yield to the menu', function()
+  local c = child_nvim('require("epack.popups").setup({})')
+  c.lua([[_G.open = function() local _, w = vim.lsp.util.open_floating_preview({ 'doc' }, 'plaintext', { focus_id = 'textDocument/signatureHelp' }) _G.win = w return '' end
+    vim.keymap.set('i', '<F2>', '<Cmd>lua vim.fn.complete(1, { "aa", "ab" })<CR>')]])
+  c.input('i') c.lua('open()') vim.wait(100)
+  check('popup shown normally', c.lua('return vim.api.nvim_win_is_valid(_G.win)'))
+  c.input('<F2>') vim.wait(200)
+  check('closed when the menu opens', c.lua('return vim.api.nvim_win_is_valid(_G.win)') == false)
+  c.lua('vim.schedule(_G.open)') vim.wait(300)
+  check('not opened over the menu', c.lua('return vim.fn.pumvisible() == 1 and not vim.api.nvim_win_is_valid(_G.win)'))
+  c.stop()
+end)
+
+test('skim streaming', function()
+  if vim.fn.executable('sk') == 0 then return end
+  local root = tmp .. '/stream'
+  write(root .. '/sub dir/it\'s here.lua', 'one\ntwo\nthree\n')
+  write(root .. '/node_modules/x/junk.lua', 'x')
+  write(root .. '/plain.txt', 'p\n')
+  local c = child_nvim('vim.o.columns, vim.o.lines = 120, 36 vim.cmd("filetype on") require("epick").setup({ backend = "skim" })')
+  local function term() return c.lua([[local s = require('epack.skim').state()
+    if not s or not vim.api.nvim_buf_is_valid(s.buf) then return '' end
+    return table.concat(vim.api.nvim_buf_get_lines(s.buf, 0, -1, false), '\n')]]) end
+  local function open(name)
+    c.lua(('require("epick").open(%q, { cwd = %q })'):format(name, root))
+    vim.wait(5000, function() return term():find('plain.txt') ~= nil end, 20) vim.wait(150)
+  end
+  local function closed() vim.wait(4000, function() return c.lua('return require("epack.skim").state() == nil') end, 20) vim.wait(200) end
+  open('files')
+  check('streamed list', term():find("it's here", 1, true) and not term():find('junk'), term())
+  c.input('here') vim.wait(300) c.input('<CR>') closed()
+  check('odd names open', c.lua('return vim.api.nvim_buf_get_name(0)') == root .. "/sub dir/it's here.lua", c.lua('return vim.api.nvim_buf_get_name(0)'))
+  c.lua('vim.cmd("enew!")')
+  open('files') c.input('here:3') vim.wait(400) c.input('<CR>') closed() vim.wait(300)
+  check('name:line', c.lua('return vim.api.nvim_win_get_cursor(0)[1]') == 3, c.lua('return { vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0) }'))
+  c.lua('vim.cmd("enew!")')
+  open('smart')
+  local _, n = term():gsub("it's here", '')
+  check('smart has no duplicates', n == 1, term())
+  c.input('<Esc>') closed()
   c.stop()
 end)
 

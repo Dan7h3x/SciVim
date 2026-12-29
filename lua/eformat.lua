@@ -20,37 +20,70 @@ M.formatters = {
 
 local severity = { error = 1, fatal = 1, warning = 2, info = 3, style = 4, note = 3 }
 M.linters = {
-  ruff = { cmd = { 'ruff', 'check', '--output-format', 'json', '--quiet', '--stdin-filename', '$FILE', '-' },
+  ruff = {
+    cmd = { 'ruff', 'check', '--output-format', 'json', '--quiet', '--stdin-filename', '$FILE', '-' },
     parse = function(out)
       return vim.tbl_map(function(d)
-        return { lnum = d.location.row - 1, col = d.location.column - 1, end_lnum = d.end_location.row - 1,
-          end_col = d.end_location.column - 1, message = d.message, code = d.code, severity = 2 }
+        return {
+          lnum = d.location.row - 1,
+          col = d.location.column - 1,
+          end_lnum = d.end_location.row - 1,
+          end_col = d.end_location.column - 1,
+          message = d.message,
+          code = d.code,
+          severity = 2
+        }
       end, vim.json.decode(out))
-    end },
-  shellcheck = { cmd = { 'shellcheck', '--format=json1', '-' },
+    end
+  },
+  shellcheck = {
+    cmd = { 'shellcheck', '--format=json1', '-' },
     parse = function(out)
       return vim.tbl_map(function(d)
-        return { lnum = d.line - 1, col = d.column - 1, end_lnum = d.endLine - 1, end_col = d.endColumn - 1,
-          message = d.message, code = 'SC' .. d.code, severity = severity[d.level] or 2 }
+        return {
+          lnum = d.line - 1,
+          col = d.column - 1,
+          end_lnum = d.endLine - 1,
+          end_col = d.endColumn - 1,
+          message = d.message,
+          code = 'SC' .. d.code,
+          severity = severity[d.level] or 2
+        }
       end, vim.json.decode(out).comments)
-    end },
-  eslint = { cmd = { 'eslint', '--format', 'json', '--stdin', '--stdin-filename', '$FILE' },
+    end
+  },
+  eslint = {
+    cmd = { 'eslint', '--format', 'json', '--stdin', '--stdin-filename', '$FILE' },
     parse = function(out)
       local first = vim.json.decode(out, { luanil = { object = true } })[1]
       return vim.tbl_map(function(d)
-        return { lnum = math.max((d.line or 1) - 1, 0), col = math.max((d.column or 1) - 1, 0), message = d.message,
-          code = d.ruleId, severity = d.severity == 2 and 1 or 2 }
+        return {
+          lnum = math.max((d.line or 1) - 1, 0),
+          col = math.max((d.column or 1) - 1, 0),
+          message = d.message,
+          code = d.ruleId,
+          severity = d.severity == 2 and 1 or 2
+        }
       end, first and first.messages or {})
-    end },
-  luacheck = { cmd = { 'luacheck', '--formatter', 'plain', '--codes', '--ranges', '--filename', '$FILE', '-' },
+    end
+  },
+  luacheck = {
+    cmd = { 'luacheck', '--formatter', 'plain', '--codes', '--ranges', '--filename', '$FILE', '-' },
     parse = function(out)
       local list = {}
       for l, c, e, code, msg in out:gmatch(':(%d+):(%d+)%-(%d+): %((%u%d+)%) ([^\n]*)') do
-        list[#list + 1] = { lnum = l - 1, col = c - 1, end_col = tonumber(e), message = msg, code = code,
-          severity = code:sub(1, 1) == 'E' and 1 or 2 }
+        list[#list + 1] = {
+          lnum = l - 1,
+          col = c - 1,
+          end_col = tonumber(e),
+          message = msg,
+          code = code,
+          severity = code:sub(1, 1) == 'E' and 1 or 2
+        }
       end
       return list
-    end },
+    end
+  },
 }
 
 local web = { 'prettier' }
@@ -60,15 +93,38 @@ local defaults = {
   timeout = 3000,
   local_bin = false,     -- true: prefer ./node_modules/.bin (runs programs from the project)
   by_ft = {
-    lua = { 'stylua' }, python = { 'ruff_format' }, go = { 'gofmt' }, rust = { 'rustfmt' },
-    c = { 'clang_format' }, cpp = { 'clang_format' }, sh = { 'shfmt' }, bash = { 'shfmt' }, toml = { 'taplo' },
-    javascript = web, javascriptreact = web, typescript = web, typescriptreact = web, json = web, jsonc = web,
-    html = web, css = web, scss = web, yaml = web, markdown = web,
+    lua = { 'stylua' },
+    python = { 'ruff_format' },
+    go = { 'gofmt' },
+    rust = { 'rustfmt' },
+    c = { 'clang_format' },
+    cpp = { 'clang_format' },
+    sh = { 'shfmt' },
+    bash = { 'shfmt' },
+    toml = { 'taplo' },
+    javascript = web,
+    javascriptreact = web,
+    typescript = web,
+    typescriptreact = web,
+    json = web,
+    jsonc = web,
+    html = web,
+    css = web,
+    scss = web,
+    yaml = web,
+    markdown = web,
   },
   lint = true,
-  linters_by_ft = { python = { 'ruff' }, sh = { 'shellcheck' }, bash = { 'shellcheck' }, lua = { 'luacheck' },
-    javascript = { 'eslint' }, typescript = { 'eslint' } },
-  formatters = {}, linters = {}, -- add or override definitions by name
+  linters_by_ft = {
+    python = { 'ruff' },
+    sh = { 'shellcheck' },
+    bash = { 'shellcheck' },
+    lua = { 'luacheck' },
+    javascript = { 'eslint' },
+    typescript = { 'eslint' }
+  },
+  formatters = {},
+  linters = {},                  -- add or override definitions by name
   keys = { format = '<leader>cf', toggle = '<leader>cF', lint = '<leader>cl' },
 }
 local cfg
@@ -224,20 +280,26 @@ function M.setup(opts)
   enabled = true
   vim.g.epack_eformat = cfg.format_on_save ~= false
   local group = api.nvim_create_augroup('eformat', { clear = true })
-  api.nvim_create_autocmd('BufWritePre', { group = group, callback = function(ev)
-    if wants(ev.buf) then M.format(ev.buf) end
-  end })
+  api.nvim_create_autocmd('BufWritePre', {
+    group = group,
+    callback = function(ev)
+      if wants(ev.buf) then M.format(ev.buf) end
+    end
+  })
   if cfg.lint then
-    api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'FileType' }, { group = group, callback = function(ev)
-      vim.schedule(function() M.lint(ev.buf) end)
-    end })
+    api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'FileType' }, {
+      group = group,
+      callback = function(ev)
+        vim.schedule(function() M.lint(ev.buf) end)
+      end
+    })
   end
   U.map({ 'n', 'x' }, cfg.keys.format, function() M.format() end, { desc = 'Eformat: format' })
   U.map('n', cfg.keys.toggle, M.toggle, { desc = 'Eformat: toggle on save' })
   U.map('n', cfg.keys.lint, function() M.lint() end, { desc = 'Eformat: lint' })
   api.nvim_create_user_command('Eformat', function(a)
     local f = ({ toggle = M.toggle, info = M.info, lint = M.lint })[a.args]
-    ;(f or M.format)()
+    ; (f or M.format)()
   end, { nargs = '?', complete = function() return { 'toggle', 'info', 'lint' } end })
 end
 

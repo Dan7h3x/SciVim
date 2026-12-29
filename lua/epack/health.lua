@@ -3,8 +3,7 @@ local M = {}
 function M.check()
   local h = vim.health
   h.start('epack')
-  if vim.fn.has('nvim-0.12') == 1 then h.ok('Neovim ' .. tostring(vim.version())) else h.error(
-    'Neovim 0.12+ is required') end
+  if vim.fn.has('nvim-0.12') == 1 then h.ok('Neovim ' .. tostring(vim.version())) else h.error('Neovim 0.12+ is required') end
   local function tool(names, what, required)
     for _, n in ipairs(names) do
       if vim.fn.executable(n) == 1 then return h.ok(('%s: %s'):format(what, n)) end
@@ -18,8 +17,7 @@ function M.check()
   tool({ 'sk' }, 'Epick engine (skim 5+; the builtin picker is used without it)', true)
   h.start('epack: images')
   local backend = require('epack.image').backend()
-  if backend then h.ok('image previews: ' .. backend) else h.info(
-    'image previews: needs a kitty-compatible terminal or ueberzugpp') end
+  if backend then h.ok('image previews: ' .. backend) else h.info('image previews: needs a kitty-compatible terminal or ueberzugpp') end
   tool({ 'cc', 'gcc', 'clang' }, 'Esitter parser builds')
   h.start('epack: debuggers')
   h.ok('Neovim Lua (nlua): built in')

@@ -16,7 +16,8 @@ local defaults = {
   },
   recent = 4,
   projects = 3,
-  session = true, -- save a session per directory on exit
+  session = true,  -- save a session per directory on exit
+  findfunc = true, -- fuzzy :find
   project_markers = { '.git', 'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'Makefile' },
   keys = { open = '<leader>h' },
 }
@@ -86,6 +87,7 @@ local function projects(recent)
   return vim.list_slice(out, 1, cfg.projects)
 end
 
+-- files -------------------------------------------------------------------
 
 function M.find()
   if package.loaded.epick then return require('epick').open('files') end
@@ -122,7 +124,6 @@ function M.save_session()
   vim.fn.mkdir(fs.dirname(file), 'p')
   local old = vim.o.sessionoptions
   vim.o.sessionoptions = 'buffers,curdir,folds,tabpages,winsize'
-  ---@diagnostic disable-next-line: param-type-mismatch
   pcall(vim.cmd, 'mksession! ' .. vim.fn.fnameescape(file))
   vim.o.sessionoptions = old
 end
@@ -156,12 +157,9 @@ local function shortcuts()
     { 'f', 'Find file',       M.find },
     { 'g', 'Grep text',       M.grep },
     { 's', 'Restore session', M.restore_session },
-    { 'c', 'Config', function()
-      vim.cmd("silent cd " .. vim.fn.stdpath("config"))
-      vim.notify("Changed to Config", vim.log.levels.INFO)
-    end },
-    { 'u', 'Update plugins', function() vim.pack.update() end },
-    { 'q', 'Quit',           function() vim.cmd('confirm qa') end },
+    { 'c', 'Config',          function() vim.cmd("silent cd " .. vim.fn.stdpath("config")) end },
+    { 'u', 'Update plugins',  function() vim.pack.update() end },
+    { 'q', 'Quit',            function() vim.cmd('confirm qa') end },
   }
 end
 
@@ -338,6 +336,7 @@ function M.setup(opts)
   end, { nargs = '*', complete = function() return { 'pin', 'unpin', 'save', 'restore' } end })
 
   local group = api.nvim_create_augroup('edash', { clear = true })
+  api.nvim_create_autocmd({ 'CmdlineLeave', 'DirChanged' }, { group = group, callback = function() cache = nil end })
   local from_stdin = false
   api.nvim_create_autocmd('StdinReadPre', { group = group, callback = function() from_stdin = true end })
   api.nvim_create_autocmd({ 'VimResized', 'WinResized' }, {

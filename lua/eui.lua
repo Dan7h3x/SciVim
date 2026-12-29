@@ -683,8 +683,10 @@ function M.toggles()
       indent_guides()
       if not guides then vim.wo[0][0].list = false end
     end, function() return guides end },
-    { 'zen mode',    M.zen,                                                                 function() return zen ~= nil and
-      api.nvim_win_is_valid(zen) end },
+    { 'zen mode', M.zen, function()
+      return zen ~= nil and
+          api.nvim_win_is_valid(zen)
+    end },
     { 'light background', function() vim.o.background = vim.o.background == 'dark' and 'light' or 'dark' end,
       function() return vim.o.background == 'light' end },
   }
@@ -713,8 +715,10 @@ end
 local function keymaps()
   local maps = {
     { ']b',         function() M.cycle(vim.v.count1) end, 'next buffer' }, { '[b', function() M.cycle(-vim.v.count1) end, 'previous buffer' },
-    { '<leader>bd', function() M.close() end,             'close buffer' }, { '<leader>bo', function() M.close_many(
-    'others') end, 'close others' },
+    { '<leader>bd', function() M.close() end,             'close buffer' }, { '<leader>bo', function()
+    M.close_many(
+      'others')
+  end, 'close others' },
     { '<leader>bh', function() M.close_many('left') end, 'close left' }, { '<leader>bl', function() M.close_many('right') end, 'close right' },
     { '<leader>bp', function() M.pin() end,              'pin' }, { '<leader>bj', M.pick, 'pick' }, { '<leader>bb', M.buffer_list, 'list' },
     { '<leader>b<', function() M.move(-1) end, 'move left' }, { '<leader>b>', function() M.move(1) end, 'move right' },
@@ -812,12 +816,17 @@ function M.setup(opts)
   end
   if cfg.keys then keymaps() end
   api.nvim_create_user_command('Eui', function(a)
-    local f = ({ toggles = M.toggles, zen = M.zen, messages = M.messages, buffers = M.buffer_list,
-      pick = M.pick, pin = M.pin, close = M.close, colors = M.colorschemes })[a.args]
-    ; (f or M.toggles)()
-  end,
-    { nargs = '?', complete = function() return { 'toggles', 'zen', 'messages', 'buffers', 'pick', 'pin', 'close',
-        'colors' } end })
+      local f = ({ toggles = M.toggles, zen = M.zen, messages = M.messages, buffers = M.buffer_list,
+        pick = M.pick, pin = M.pin, close = M.close, colors = M.colorschemes })[a.args]
+      ; (f or M.toggles)()
+    end,
+    {
+      nargs = '?',
+      complete = function()
+        return { 'toggles', 'zen', 'messages', 'buffers', 'pick', 'pin', 'close',
+          'colors' }
+      end
+    })
 end
 
 return M

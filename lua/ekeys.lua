@@ -4,29 +4,81 @@ local api = vim.api
 local M = {}
 
 local defaults = {
-  delay = 150,     -- ms before the popup appears; fast typing never shows it
+  delay = 150,        -- ms before the popup appears; fast typing never shows it
   triggers = { n = { '<leader>', 'g', 'z', '[', ']', '<C-w>' }, x = { '<leader>', 'g', 'z', '[', ']' } },
   helix_goto = false, -- gh line start, gl line end, ge last line (replaces Vim's gh and ge)
   groups = {
-    ['<leader>b'] = 'buffers', ['<leader>c'] = 'code', ['<leader>d'] = 'debug', ['<leader>f'] = 'find',
-    ['<leader>g'] = 'git', ['<leader>l'] = 'lsp', ['<leader>m'] = 'markdown', ['<leader>n'] = 'snippets', ['<leader><Tab>'] = 'tabs', ['<leader>s'] = 'search / syntax',
-    ['<leader>t'] = 'terminal', ['<leader>u'] = 'interface', gs = 'surround', gr = 'lsp', gc = 'comment',
+    ['<leader>b'] = 'buffers',
+    ['<leader>c'] = 'code',
+    ['<leader>d'] = 'debug',
+    ['<leader>f'] = 'find',
+    ['<leader>g'] = 'git',
+    ['<leader>l'] = 'lsp',
+    ['<leader>m'] = 'markdown',
+    ['<leader>n'] = 'snippets',
+    ['<leader><Tab>'] = 'tabs',
+    ['<leader>s'] = 'search / syntax',
+    ['<leader>t'] = 'terminal',
+    ['<leader>u'] = 'interface',
+    gs = 'surround',
+    gr = 'lsp',
+    gc = 'comment',
   },
 }
 local cfg
 
 local builtin = {
-  g = { g = 'first line', d = 'local declaration', D = 'global declaration', f = 'file under cursor',
-    x = 'open with system', i = 'last insert', v = 'last selection', u = 'lowercase', U = 'uppercase',
-    q = 'format', w = 'format, keep cursor', c = 'comment', J = 'join without space', ['_'] = 'last non-blank',
-    [';'] = 'older change', t = 'next tab', T = 'previous tab', O = 'document symbols' },
-  z = { z = 'center line', t = 'line to top', b = 'line to bottom', a = 'toggle fold', o = 'open fold',
-    c = 'close fold', R = 'open all folds', M = 'close all folds', g = 'add to dictionary', ['='] = 'spelling' },
+  g = {
+    g = 'first line',
+    d = 'local declaration',
+    D = 'global declaration',
+    f = 'file under cursor',
+    x = 'open with system',
+    i = 'last insert',
+    v = 'last selection',
+    u = 'lowercase',
+    U = 'uppercase',
+    q = 'format',
+    w = 'format, keep cursor',
+    c = 'comment',
+    J = 'join without space',
+    ['_'] = 'last non-blank',
+    [';'] = 'older change',
+    t = 'next tab',
+    T = 'previous tab',
+    O = 'document symbols'
+  },
+  z = {
+    z = 'center line',
+    t = 'line to top',
+    b = 'line to bottom',
+    a = 'toggle fold',
+    o = 'open fold',
+    c = 'close fold',
+    R = 'open all folds',
+    M = 'close all folds',
+    g = 'add to dictionary',
+    ['='] = 'spelling'
+  },
   ['['] = { d = 'diagnostic', q = 'quickfix', b = 'buffer', ['('] = 'unclosed (', ['{'] = 'unclosed {', s = 'misspelling' },
   [']'] = { d = 'diagnostic', q = 'quickfix', b = 'buffer', [')'] = 'unclosed )', ['}'] = 'unclosed }', s = 'misspelling' },
-  ['<C-w>'] = { s = 'split', v = 'vertical split', q = 'quit window', o = 'only window', h = 'go left',
-    j = 'go down', k = 'go up', l = 'go right', w = 'next window', ['='] = 'equal size', T = 'to new tab',
-    H = 'move far left', J = 'move to bottom', K = 'move to top', L = 'move far right' },
+  ['<C-w>'] = {
+    s = 'split',
+    v = 'vertical split',
+    q = 'quit window',
+    o = 'only window',
+    h = 'go left',
+    j = 'go down',
+    k = 'go up',
+    l = 'go right',
+    w = 'next window',
+    ['='] = 'equal size',
+    T = 'to new tab',
+    H = 'move far left',
+    J = 'move to bottom',
+    K = 'move to top',
+    L = 'move far right'
+  },
 }
 
 local function raw(keys)
@@ -81,8 +133,12 @@ function M.entries(prefix, mode)
   for key, e in pairs(out) do
     if e.more and names[prefix .. key] then e.desc = names[prefix .. key] end
     local label = vim.fn.keytrans(key)
-    list[#list + 1] = { key = key, label = label, more = e.more,
-      desc = (e.more and '+' or '') .. ((e.desc and e.desc ~= '') and e.desc or (e.more and 'more' or '')) }
+    list[#list + 1] = {
+      key = key,
+      label = label,
+      more = e.more,
+      desc = (e.more and '+' or '') .. ((e.desc and e.desc ~= '') and e.desc or (e.more and 'more' or ''))
+    }
   end
   table.sort(list, function(a, b)
     local la, lb = a.label:lower(), b.label:lower()
@@ -106,8 +162,10 @@ local function show(prefix, list)
     if e.label:match('^%d$') and not e.more then digits[#digits + 1] = e else folded[#folded + 1] = e end
   end
   if #digits > 2 then
-    table.insert(folded, 1, { label = digits[1].label .. '-' .. digits[#digits].label,
-      desc = (digits[1].desc:gsub('%s*%d+$', ' 1-9')) })
+    table.insert(folded, 1, {
+      label = digits[1].label .. '-' .. digits[#digits].label,
+      desc = (digits[1].desc:gsub('%s*%d+$', ' 1-9'))
+    })
     list = folded
   end
   local keyw = 1
@@ -136,9 +194,20 @@ local function show(prefix, list)
     end
   end
   local title = vim.fn.keytrans(prefix)
-  local conf = { relative = 'editor', anchor = 'SE', style = 'minimal', border = U.border, focusable = false,
-    zindex = 250, width = math.min(width, vim.o.columns - 4), height = height,
-    row = vim.o.lines - vim.o.cmdheight - 1, col = vim.o.columns, title = ' ' .. title .. ' ', title_pos = 'left' }
+  local conf = {
+    relative = 'editor',
+    anchor = 'SE',
+    style = 'minimal',
+    border = U.border,
+    focusable = false,
+    zindex = 250,
+    width = math.min(width, vim.o.columns - 4),
+    height = height,
+    row = vim.o.lines - vim.o.cmdheight - 1,
+    col = vim.o.columns,
+    title = ' ' .. title .. ' ',
+    title_pos = 'left'
+  }
   if ui.win and api.nvim_win_is_valid(ui.win) then
     api.nvim_win_set_config(ui.win, conf)
   else
@@ -156,7 +225,7 @@ local function collect(prefix, mode)
     if #list == 0 then return seq end
     local shown = ui.win ~= nil
     local typed = vim.fn.reg_executing() ~= ''
-      or (not shown and vim.wait(cfg.delay, function() return vim.fn.getchar(1) ~= 0 end, 5))
+        or (not shown and vim.wait(cfg.delay, function() return vim.fn.getchar(1) ~= 0 end, 5))
     if not typed then show(seq, list) end
     local ok, key = pcall(vim.fn.getcharstr)
     if not ok or key == '\27' or key == '\3' then return nil end
@@ -246,9 +315,12 @@ function M.setup(opts)
     end
   end
   local group = api.nvim_create_augroup('ekeys', { clear = true })
-  api.nvim_create_autocmd({ 'BufEnter', 'FileType' }, { group = group, callback = function(ev)
-    vim.schedule(function() attach(ev.buf) end)
-  end })
+  api.nvim_create_autocmd({ 'BufEnter', 'FileType' }, {
+    group = group,
+    callback = function(ev)
+      vim.schedule(function() attach(ev.buf) end)
+    end
+  })
   attach(api.nvim_get_current_buf())
 end
 

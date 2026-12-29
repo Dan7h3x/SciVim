@@ -11,13 +11,14 @@ local defaults = {
   max_width = 40,
   buffer_words = false, -- true = also offer buffer words when a language server is attached
   signature = true,     -- signature help after ( and ,
+  documentation = true, -- the documentation window beside the menu
   cmdline = true,       -- completion while typing : / ?
   ghost_text = true,    -- preview the top match inline before you select it
   auto_brackets = true, -- add () after accepting a function or method
   disabled_filetypes = {},
   -- higher scores rank first; every part is added together
   score_offset = {
-    lsp = 100,
+    lsp = 40,
     snippets = 20,
     path = 30,
     buffer = -40,                         -- per source
@@ -231,8 +232,8 @@ local function word_items(buf, prefix, seen)
 end
 
 local function items_for(params)
-  local buf = vim.uri_to_bufnr(params.textDocument.uri)
-  if not api.nvim_buf_is_loaded(buf) then return {} end
+  local buf = vim.uri.from_buf(params.textDocument.uri)
+  if not api.nvim_buf_is_loaded("" .. buf) then return {} end
   local line = api.nvim_buf_get_lines(buf, params.position.line, params.position.line + 1, false)[1] or ''
   local col = vim.str_byteindex(line, 'utf-16', params.position.character, false)
   local before = line:sub(1, col)
@@ -406,6 +407,7 @@ function M.setup(opts)
   links.EcompGhost = 'NonText'
   U.links(links)
   vim.opt.completeopt = { 'menuone', 'noselect', 'popup', 'fuzzy' }
+  if not cfg.documentation then vim.opt.completeopt:remove('popup') end
   vim.opt.shortmess:append('c')
   vim.o.pumheight = 12
   if vim.o.pumborder == '' then vim.o.pumborder = U.border end
@@ -463,7 +465,10 @@ function M.setup(opts)
       if vim.bo[buf].buftype ~= '' then return end
       if cfg.signature and (char == '(' or char == ',')
           and #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/signatureHelp' }) > 0 then
-        vim.schedule(function() vim.lsp.buf.signature_help({ focus = false, focusable = false, silent = true }) end)
+        vim.schedule(function()
+          if vim.fn.pumvisible() == 1 then return end
+          vim.lsp.buf.signature_help({ focus = false, focusable = false, silent = true })
+        end)
       end
       if not cfg.auto or vim.fn.pumvisible() == 1 or not char:match('[%w_/]') then return end
       timer:stop()

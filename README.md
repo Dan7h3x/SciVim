@@ -276,6 +276,20 @@ Off by default: `autosave`, `trim_whitespace`. Switch any with `eauto = { chmod_
 It never replaces a key you or a plugin already mapped. `ekey = { escape = 'jk', disable = { '<C-s>' } }`.
 (`ekey` is these mappings; `ekeys` is the popup that shows them as you type.)
 
+## Faster lists and less clutter
+With skim, the files and smart pickers stream from `fd` (`fdfind`), falling back to `rg`, then `git`. Install `fd` for
+the best speed. Package caches, virtualenvs and build folders (`.npm`, `.cargo`, `.cache`, `node_modules`, `target`,
+`.venv` and more) are never listed. Set your own with `epick = { ignore = { '.git', 'node_modules' } }`.
+
+## Smart pairs
+No extra closer when one is already waiting, quotes aware of strings and comments, padded `{ | }`, Enter between pairs
+or tags, `</tag>` added in markup files, and `<M-e>` to move the closer past the next word or group.
+
+## Popups and the completion menu
+Hover, signature help and diagnostic popups close when the menu opens and don't open over it.
+`popups = { hide_with_menu = false }` allows them. `ecomp = { documentation = false }` also removes the
+documentation window beside the menu.
+
 ## Performance
 `setup` turns on `vim.loader` (cached bytecode); use `loader = false` to leave it off. Git signs, explorer git marks and
 the smart picker's git ranking are read in the background, so they can appear a moment after the window does.

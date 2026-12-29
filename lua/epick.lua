@@ -5,16 +5,16 @@ local M = {}
 local ns = api.nvim_create_namespace('epick')
 
 local defaults = {
-  backend = 'skim',             -- 'auto' | 'skim' | 'builtin'
+  backend = 'auto',             -- 'auto' | 'skim' | 'builtin'
   skim = { bin = 'sk', typos = false, header = nil, args = {} },
   image = { backend = 'auto' }, -- 'auto' | 'kitty' | 'ueberzug' | false
   preview = true,
   layout = 'auto',              -- 'auto' | 'side' | 'stack' | 'full'
-  hidden = false,               -- include dotfiles
+  hidden = true,                -- include dotfiles
   history = 50,                 -- remembered queries per picker
   max_results = 200,
-  ignore = { '.git', '.cache', '.cargo', '.java', 'node_modules', 'target', '__pycache__', '.venv', 'PyEnv', '.npm', 'quicklisp' },
-  ui_select = true, -- use the picker for vim.ui.select
+  ignore = U.ignore,            -- never listed or searched
+  ui_select = true,             -- use the picker for vim.ui.select
   keys = {
     smart = '<leader><leader>',
     files = '<leader>ff',
@@ -95,6 +95,39 @@ local function file_item(path, cwd, extra)
   return vim.tbl_extend('force', { text = rel, file = path, icon = icon, icon_hl = hl }, extra or {})
 end
 
+--- Command that prints the files under ctx.cwd: fd, else ripgrep, else git.
+function M.file_command(ctx)
+  local fd = vim.fn.executable('fd') == 1 and 'fd' or vim.fn.executable('fdfind') == 1 and 'fdfind'
+  if fd then
+    local cmd = { fd, '--type', 'f', '--type', 'l', '--color', 'never', '--strip-cwd-prefix' }
+    if ctx.hidden then cmd[#cmd + 1] = '--hidden' end
+    if ctx.ignored then cmd[#cmd + 1] = '--no-ignore' end
+    for _, d in ipairs(cfg.ignore) do vim.list_extend(cmd, { '--exclude', d }) end
+    return cmd
+  end
+  if vim.fn.executable('rg') == 1 then
+    local cmd = { 'rg', '--files', '--color', 'never' }
+    if ctx.hidden then cmd[#cmd + 1] = '--hidden' end
+    if ctx.ignored then cmd[#cmd + 1] = '--no-ignore' end
+    for _, d in ipairs(cfg.ignore) do vim.list_extend(cmd, { '-g', '!' .. d }) end
+    return cmd
+  end
+  if not ctx.ignored and vim.fn.executable('git') == 1 and fs.root(ctx.cwd, '.git') then
+    return { 'git', '-c', 'core.quotepath=false', 'ls-files', '-co', '--exclude-standard' }
+  end
+end
+
+--- Is the path inside one of the ignored directories (looking below cwd only)?
+local function ignored(path, cwd)
+  local rel = vim.startswith(path, cwd .. '/') and path:sub(#cwd + 2) or path
+  local set = {}
+  for _, d in ipairs(cfg.ignore) do set[d] = true end
+  for part in rel:gmatch('([^/]+)/') do
+    if set[part] then return true end
+  end
+  return false
+end
+
 local function list_files(ctx, done)
   local cwd = ctx.cwd
   local function finish(out)
@@ -110,15 +143,7 @@ local function list_files(ctx, done)
     end
     finish(table.concat(out, '\n'))
   end
-  local cmd
-  if vim.fn.executable('rg') == 1 then
-    cmd = { 'rg', '--files', '--color', 'never' }
-    if ctx.hidden then cmd[#cmd + 1] = '--hidden' end
-    if ctx.ignored then cmd[#cmd + 1] = '--no-ignore' end
-    for _, d in ipairs(cfg.ignore) do vim.list_extend(cmd, { '-g', '!' .. d }) end
-  elseif not ctx.ignored and vim.fn.executable('git') == 1 and fs.root(cwd, '.git') then
-    cmd = { 'git', '-c', 'core.quotepath=false', 'ls-files', '-co', '--exclude-standard' }
-  end
+  local cmd = M.file_command(ctx)
   if not cmd then return walk() end
   local started = pcall(vim.system, cmd, { cwd = cwd, text = true }, function(res)
     vim.schedule(function()
@@ -153,7 +178,7 @@ local function recent_items(cwd)
   for _, f in ipairs(vim.v.oldfiles) do
     local path = fs.normalize(f)
     local st = not seen[path] and not path:match('^%a+://') and uv.fs_stat(path)
-    if st and st.type == 'file' then
+    if st and st.type == 'file' and not ignored(path, cwd) then
       seen[path] = true
       items[#items + 1] = file_item(path, cwd, { note = 'recent' })
     end
@@ -835,10 +860,12 @@ local function read_preview(path)
   end
   local fd = io.open(path, 'rb')
   if not fd then return { '(cannot read)' } end
-  local data = fd:read(512 * 1024) or ''
+  local data = fd:read(200 * 1024) or ''
   fd:close()
   if data:find('\0') then return { ('(binary file, %d bytes)'):format(st.size) } end
-  return vim.split(data:gsub('\r\n', '\n'), '\n', { plain = true }), vim.filetype.match({ filename = path }) or ''
+  -- highlighting a huge file would make moving through the list stutter
+  local ft = st.size <= 150 * 1024 and vim.filetype.match({ filename = path }) or ''
+  return vim.split(data:gsub('\r\n', '\n'), '\n', { plain = true }), ft
 end
 
 --- lines, filetype, line to show, title
@@ -1272,6 +1299,44 @@ local function quickfix(items)
   vim.cmd('botright copen')
 end
 
+--- An item for a path printed by the file lister.
+function M.path_item(path, cwd)
+  local full = fs.normalize(path:sub(1, 1) == '/' and path or fs.joinpath(cwd, path))
+  local item = file_item(full, cwd)
+  local buf = vim.fn.bufnr('^' .. vim.fn.fnameescape(full) .. '$')
+  if buf > 0 and vim.bo[buf].buflisted then item.buf = buf end
+  return item
+end
+
+--- File lists go straight from the lister into skim, so the first rows show at once.
+--- Returns nil when this source cannot be streamed.
+function M.stream(source, ctx)
+  if source ~= M.sources.files and source ~= M.sources.smart then return nil end
+  if vim.fn.executable('awk') == 0 then return nil end
+  local command = M.file_command(ctx)
+  if not command then return nil end
+  local head, seen = {}, {}
+  if ctx.file ~= '' and source.smart then seen[ctx.file] = true end
+  if source.smart then
+    local here = ctx.file ~= '' and fs.dirname(ctx.file) or ctx.cwd
+    for _, it in ipairs(vim.list_extend(buffer_items(ctx.cwd), recent_items(ctx.cwd))) do
+      if it.file and not seen[it.file] and uv.fs_stat(it.file) then
+        seen[it.file] = true
+        it.boost = M.frecency(it.file) * 3 + (it.buf and 30 or 0) + (fs.dirname(it.file) == here and 10 or 0)
+            + (vim.startswith(it.file, ctx.cwd .. '/') and 15 or -15)
+        head[#head + 1] = it
+      end
+    end
+    table.sort(head, function(a, b) return a.boost > b.boost end)
+  end
+  local skip = {}
+  for path in pairs(seen) do
+    skip[#skip + 1] = vim.startswith(path, ctx.cwd .. '/') and path:sub(#ctx.cwd + 2) or path
+  end
+  local git = source.smart and vim.fn.executable('git') == 1 and fs.root(ctx.cwd, '.git') ~= nil
+  return { command = command, head = head, skip = skip, git = git }
+end
+
 --- Carry out the key skim exited with.
 function M.act(action, items, s)
   local ctx, source, item = s.ctx, s.source, items[1]
@@ -1297,6 +1362,10 @@ function M.act(action, items, s)
   if goto_line then
     return open_item({ buf = ctx.buf, lnum = math.max(1, math.min(goto_line, api.nvim_buf_line_count(ctx.buf))) }, 'edit',
       ctx)
+  end
+  if not item and action == 'edit' and s.best then
+    item = s.best
+    items = { item }
   end
   if not item then
     if s.on_cancel then s.on_cancel() end
@@ -1386,6 +1455,7 @@ function M.open(name, opts)
     last = { name = name, opts = opts }
     return engine.open({
       host = M,
+      stream = M.stream(source, ctx),
       source = source,
       name = type(name) == 'string' and name or 'select',
       ctx = ctx,

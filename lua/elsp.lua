@@ -11,33 +11,44 @@ local presets = {
     root_markers = { { '.luarc.json', '.luarc.jsonc', '.stylua.toml' }, '.git' },
     settings = {
       Lua = {
+        runtime = { version = 'Lua 5.1' },
+        workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME, "${3rd}/luv/library" } },
         hint = { enable = true },
         codeLens = { enable = true },
-        telemetry = { enable = false }
+        completion = {
+          autoRequire = false,
+          callSnippet = "Replace",
+          displayContext = 5,
+          keywordSnippet = "both"
+        },
+        telemetry = { enable = false },
+        hover = {
+          enumsLimit = 3,
+        },
+        diagnostics = {
+          globals = { "vim", "require", "it" }
+        }
       }
     }
   },
-  ty = {
-    cmd = { "ty", "server" },
-    filetypes = { "python" },
-    root_markers = { ".git", "pyproject.toml", "setup.py", "requirement.txt" },
-    settings = {
-      ty = {
-        diagnosticMode = "workspace",
-        inlayHints = { variableTypes = true, callArguments = true },
-        completions = { autoImport = false, completeFunctionParentheses = true }
-      }
-    }
+
+  clice = {
+    cmd = { "clice", "serve" },
+    filetypes = { "c", "cpp", "opencl", },
+    root_markers = { "clice.toml", ".git", vim.uv.cwd() },
+    settings = {}
   },
+  sextant = {
+    cmd = { "sextant" },
+    root_markers = { ".git", "*.asd", "*.asdf", vim.uv.cwd() },
+    filetypes = { "lisp" },
+    settings = {}
+  },
+
   ruff = {
     cmd = { 'ruff', 'server' },
     filetypes = { 'python' },
-    root_markers = { 'pyproject.toml', 'ruff.toml', '.git' },
-    init_option = {
-      settings = {
-        loglevel = "error",
-      }
-    }
+    root_markers = { 'pyproject.toml', 'ruff.toml', '.git', vim.uv.cwd() }
   },
   ts_ls = {
     cmd = { 'typescript-language-server', '--stdio' },
@@ -63,11 +74,6 @@ local presets = {
       }
     }
   },
-  clangd = {
-    cmd = { 'clangd', '--background-index', '--clang-tidy' },
-    filetypes = { 'c', 'cpp', 'objc', 'objcpp', 'cuda' },
-    root_markers = { 'compile_commands.json', 'compile_flags.txt', '.clangd', '.git' }
-  },
   bashls = { cmd = { 'bash-language-server', 'start' }, filetypes = { 'sh', 'bash' }, root_markers = { '.git' } },
   jsonls = {
     cmd = { 'vscode-json-language-server', '--stdio' },
@@ -90,10 +96,11 @@ local presets = {
   yamlls = { cmd = { 'yaml-language-server', '--stdio' }, filetypes = { 'yaml' }, root_markers = { '.git' } },
   marksman = { cmd = { 'marksman', 'server' }, filetypes = { 'markdown' }, root_markers = { '.marksman.toml', '.git' } },
   zls = { cmd = { 'zls' }, filetypes = { 'zig' }, root_markers = { 'build.zig', '.git' } },
+
   vitex = {
-    cmd = {"vitex", "--stdio"},
-    filetypes = { "tex", "plaintex", "bib", "cls" },
-    root_markers = { ".git", vim.uv.cwd() },
+    cmd = { "vitex", "--stdio" },
+    filetypes = { "tex", "plaintex", "bib" },
+    root_markers = { ".latexmkrc", "latexmkrc", ".git", "main.tex" },
     settings = {
       vitex = {
         diagnostics   = { delayMs = 300, references = true },
@@ -112,6 +119,26 @@ local presets = {
           args = { "--synctex-forward", "%l:1:%F", "%p" }
         },
       },
+    },
+  },
+
+  ty = {
+    filetypes = { "python" },
+    cmd = { "ty", "server" },
+    root_markers = { "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git", },
+    settings = {
+      ty = {
+        diagnosticMode = "workspace",
+        inlayHints = {
+          variableTypes = true,
+          callArgumentNames = true,
+        },
+        completions = {
+          autoImport = false,
+          completeFunctionParentheses = true,
+        }
+      }
+
     }
   }
 }

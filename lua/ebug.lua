@@ -272,7 +272,7 @@ function M.render()
   end
   local s = session
   add(s and (s.stopped and ('⏸ stopped: ' .. (s.reason or '')) or '▶ running') or '■ no session', nil, 'Title')
-  add('F5 continue  F10 over  F11 in  S-F11 out')
+  add('<leader>dc continue  F10 over  F11 in  S-F11 out')
 
   local function vars(list, depth, path, parent)
     for _, v in ipairs(list or {}) do

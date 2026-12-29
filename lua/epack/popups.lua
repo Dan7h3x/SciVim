@@ -5,13 +5,14 @@ local M = {}
 
 local defaults = {
   -- numbers above 1 are cells; 1 or less is a share of the screen
-  max_width = 40,
-  max_height = 0.3,
-  min_width = 40,
-  doc_width = 30,
-  doc_height = 0.3, -- completion documentation
-  border = nil,     -- nil: the pack-wide border
+  max_width = 50,
+  max_height = 0.4,
+  min_width = 20,
+  doc_width = 40,
+  doc_height = 0.3,      -- completion documentation
+  border = nil,          -- nil: the pack-wide border
   titles = true,
+  hide_with_menu = true, -- no hover / signature / diagnostic window while the menu is open
   scroll_keys = { down = '<C-f>', up = '<C-b>' },
 }
 local cfg = vim.deepcopy(defaults)
@@ -60,7 +61,14 @@ local function open(contents, syntax, opts)
   if cfg.titles and not opts.title and titles[opts.focus_id] then
     opts.title, opts.title_pos = ' ' .. titles[opts.focus_id] .. ' ', 'left'
   end
+  local blocked = cfg.hide_with_menu and titles[opts.focus_id] and vim.fn.pumvisible() == 1
   local buf, win = original(contents, syntax, opts)
+  if blocked and win and api.nvim_win_is_valid(win) then
+    -- callers expect a window back, so hide it now and close it right after
+    api.nvim_win_set_config(win, { hide = true })
+    vim.schedule(function() pcall(api.nvim_win_close, win, true) end)
+    return buf, win
+  end
   if win and api.nvim_win_is_valid(win) then
     vim.wo[win].linebreak, vim.wo[win].breakindent, vim.wo[win].smoothscroll = true, true, true
     vim.wo[win].winhighlight = 'NormalFloat:NormalFloat,FloatBorder:FloatBorder'
@@ -126,6 +134,13 @@ function M.setup(opts)
   api.nvim_create_autocmd('CompleteChanged', {
     group = group,
     callback = function()
+      if cfg.hide_with_menu then
+        local open_popup = M.current()
+        if open_popup then
+          pcall(api.nvim_win_set_config, open_popup, { hide = true })
+          vim.schedule(function() pcall(api.nvim_win_close, open_popup, true) end)
+        end
+      end
       local function fit()
         if vim.fn.pumvisible() == 1 then M.fit_doc(vim.fn.complete_info({ 'selected' }).preview_winid) end
       end
