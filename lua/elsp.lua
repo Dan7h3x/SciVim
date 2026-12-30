@@ -3,150 +3,14 @@ local U = require('epack.util')
 local api = vim.api
 local M = {}
 
-local js = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' }
-local presets = {
-  lua_ls = {
-    cmd = { 'lua-language-server' },
-    filetypes = { 'lua' },
-    root_markers = { { '.luarc.json', '.luarc.jsonc', '.stylua.toml' }, '.git' },
-    settings = {
-      Lua = {
-        runtime = { version = 'Lua 5.1' },
-        workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME, "${3rd}/luv/library" } },
-        hint = { enable = true },
-        codeLens = { enable = true },
-        completion = {
-          autoRequire = false,
-          callSnippet = "Replace",
-          displayContext = 5,
-          keywordSnippet = "both"
-        },
-        telemetry = { enable = false },
-        hover = {
-          enumsLimit = 3,
-        },
-        diagnostics = {
-          globals = { "vim", "require", "it" }
-        }
-      }
-    }
-  },
-
-  clice = {
-    cmd = { "clice", "serve" },
-    filetypes = { "c", "cpp", "opencl", },
-    root_markers = { "clice.toml", ".git", vim.uv.cwd() },
-    settings = {}
-  },
-  sextant = {
-    cmd = { "sextant" },
-    root_markers = { ".git", "*.asd", "*.asdf", vim.uv.cwd() },
-    filetypes = { "lisp" },
-    settings = {}
-  },
-
-  ruff = {
-    cmd = { 'ruff', 'server' },
-    filetypes = { 'python' },
-    root_markers = { 'pyproject.toml', 'ruff.toml', '.git', vim.uv.cwd() }
-  },
-  ts_ls = {
-    cmd = { 'typescript-language-server', '--stdio' },
-    filetypes = js,
-    root_markers = { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' },
-    init_options = { hostInfo = 'neovim' }
-  },
-  rust_analyzer = {
-    cmd = { 'rust-analyzer' },
-    filetypes = { 'rust' },
-    root_markers = { 'Cargo.toml', '.git' },
-    settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } }
-  },
-  gopls = {
-    cmd = { 'gopls' },
-    filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
-    root_markers = { 'go.work', 'go.mod', '.git' },
-    settings = {
-      gopls = {
-        staticcheck = true,
-        usePlaceholders = true,
-        hints = { parameterNames = true, assignVariableTypes = true }
-      }
-    }
-  },
-  bashls = { cmd = { 'bash-language-server', 'start' }, filetypes = { 'sh', 'bash' }, root_markers = { '.git' } },
-  jsonls = {
-    cmd = { 'vscode-json-language-server', '--stdio' },
-    filetypes = { 'json', 'jsonc' },
-    root_markers = { '.git' },
-    init_options = { provideFormatter = true }
-  },
-  html = {
-    cmd = { 'vscode-html-language-server', '--stdio' },
-    filetypes = { 'html' },
-    root_markers = { 'package.json', '.git' },
-    init_options = { provideFormatter = true }
-  },
-  cssls = {
-    cmd = { 'vscode-css-language-server', '--stdio' },
-    filetypes = { 'css', 'scss', 'less' },
-    root_markers = { 'package.json', '.git' },
-    init_options = { provideFormatter = true }
-  },
-  yamlls = { cmd = { 'yaml-language-server', '--stdio' }, filetypes = { 'yaml' }, root_markers = { '.git' } },
-  marksman = { cmd = { 'marksman', 'server' }, filetypes = { 'markdown' }, root_markers = { '.marksman.toml', '.git' } },
-  zls = { cmd = { 'zls' }, filetypes = { 'zig' }, root_markers = { 'build.zig', '.git' } },
-
-  vitex = {
-    cmd = { "vitex", "--stdio" },
-    filetypes = { "tex", "plaintex", "bib" },
-    root_markers = { ".latexmkrc", "latexmkrc", ".git", "main.tex" },
-    settings = {
-      vitex = {
-        diagnostics   = { delayMs = 300, references = true },
-        completion    = { snippets = true },
-        build         = {
-          executable = "latexmk",
-          args = { "-pdf", "-interaction=nonstopmode", "-synctex=1", "%f" },
-          onSave = false
-        },
-        codeLens      = { build = true, labels = true },
-        spell         = { enabled = true, language = "en_US" },
-        formatting    = { indentEnvironments = true, indentWidth = 2 },
-        -- Zathura example. Placeholders: %p pdf, %l line (1-based), %F tex file
-        forwardSearch = {
-          executable = "oxucu",
-          args = { "--synctex-forward", "%l:1:%F", "%p" }
-        },
-      },
-    },
-  },
-
-  ty = {
-    filetypes = { "python" },
-    cmd = { "ty", "server" },
-    root_markers = { "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git", },
-    settings = {
-      ty = {
-        diagnosticMode = "workspace",
-        inlayHints = {
-          variableTypes = true,
-          callArgumentNames = true,
-        },
-        completions = {
-          autoImport = false,
-          completeFunctionParentheses = true,
-        }
-      }
-
-    }
-  }
-}
+local presets = require('epack.servers')
+local preset_keys = { 'group', 'rank', 'optional', 'detect' }
 
 local defaults = {
-  servers = {},       -- name = {} to override/add, name = false to disable
-  auto_detect = true, -- enable every preset whose executable is on $PATH
-  completion = true,  -- builtin LSP completion with autotrigger
+  servers = {},          -- name = {} to override/add, name = false to disable
+  auto_detect = true,    -- enable every preset whose executable is on $PATH
+  prefer = {},           -- pick among alternatives: { python = 'ty', typescript = 'vtsls' }
+  completion = true,     -- builtin LSP completion with autotrigger
   inlay_hints = true,
   codelens = false,
   document_highlight = true,
@@ -157,17 +21,13 @@ local defaults = {
   format_on_save = false, -- true, or a list of filetypes
   progress = true,
   diagnostics = {
-    severity_sort = true,
-    update_in_insert = false,
-    underline = true,
+    severity_sort = true, update_in_insert = false, underline = true,
     virtual_text = { spacing = 2, source = 'if_many' },
     float = { source = true }, -- border follows 'winborder'
     signs = {},
-    jump = {
-      on_jump = function(d, bufnr)
-        if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
-      end
-    },
+    jump = { on_jump = function(d, bufnr)
+      if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
+    end },
   },
   capabilities = {},
   on_attach = nil,
@@ -203,8 +63,7 @@ local function keymaps(client, buf)
   map('textDocument/references', '<leader>lr', b.references, 'references')
   map('textDocument/rename', '<leader>ln', b.rename, 'rename')
   map('textDocument/codeAction', '<leader>la', b.code_action, 'code action', { 'n', 'x' })
-  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format',
-    { 'n', 'x' })
+  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format', { 'n', 'x' })
   map('textDocument/signatureHelp', '<leader>lk', b.signature_help, 'signature help')
   map('workspace/symbol', '<leader>ls', b.workspace_symbol, 'workspace symbols')
   map('textDocument/documentSymbol', '<leader>lo', b.document_symbol, 'document symbols')
@@ -218,10 +77,8 @@ local function keymaps(client, buf)
   map(nil, '<leader>lQ', vim.diagnostic.setloclist, 'buffer diagnostics')
   map(nil, '<leader>lv', function()
     local c = vim.diagnostic.config()
-    vim.diagnostic.config({
-      virtual_lines = not c.virtual_lines,
-      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false
-    })
+    vim.diagnostic.config({ virtual_lines = not c.virtual_lines,
+      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false })
   end, 'toggle virtual lines')
   map('textDocument/inlayHint', '<leader>lI', function()
     vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
@@ -287,11 +144,8 @@ local function progress(ev)
   local done = value.kind == 'end'
   pcall(api.nvim_echo, { { value.message or (done and 'done' or value.title or '') } }, false, {
     id = ('elsp.%d.%s'):format(client.id, tostring(ev.data.params.token)),
-    kind = 'progress',
-    source = 'elsp',
-    title = client.name,
-    status = done and 'success' or 'running',
-    percent = value.percentage,
+    kind = 'progress', source = 'elsp', title = client.name,
+    status = done and 'success' or 'running', percent = value.percentage,
   })
 end
 
@@ -314,6 +168,19 @@ function M.info()
   U.float(lines, { title = 'LSP', ft = 'markdown', width = 90 })
 end
 
+--- The preset (or effective) configuration of a server, as Lua text.
+function M.show(name)
+  if not presets[name] and not vim.lsp.config[name] then return U.notify('unknown server: ' .. tostring(name), 3, 'Elsp') end
+  local conf = vim.deepcopy(vim.tbl_contains(M.enabled, name) and vim.lsp.config[name] or presets[name] or vim.lsp.config[name])
+  conf.capabilities, conf.on_attach, conf.detect = nil, nil, nil
+  local lines = vim.split("vim.lsp.config('" .. name .. "', " .. vim.inspect(conf) .. ')', '\n')
+  local buf = U.float(lines, { title = name, width = 100, height = 30 })
+  pcall(vim.treesitter.start, buf, 'lua')
+  return lines
+end
+
+M.presets = presets
+
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   M.enabled, M.missing = {}, {}
@@ -324,29 +191,57 @@ function M.setup(opts)
   vim.lsp.config('*', {
     capabilities = vim.tbl_deep_extend('force', vim.lsp.protocol.make_client_capabilities(), {
       workspace = { fileOperations = { willRename = true, didRename = true } },
+      textDocument = vim.g.epack_ecomp and { completion = { completionItem = { preselectSupport = true } } } or nil,
     }, cfg.capabilities),
     root_markers = { '.git' },
   })
 
-  local names = {}
-  if cfg.auto_detect then for n in pairs(presets) do names[n] = true end end
-  for n, v in pairs(cfg.servers) do names[n] = v ~= false or nil end
-  -- only one python type checker at a time
-  if names.pyright and names.basedpyright and not cfg.servers.pyright
-      and vim.fn.executable('basedpyright-langserver') == 1 then
-    names.pyright = nil
+  local explicit = {}
+  for n, v in pairs(cfg.servers) do explicit[n] = v ~= false or nil end
+  local names = vim.tbl_extend('force', {}, explicit)
+  if cfg.auto_detect then
+    for n, p in pairs(presets) do
+      if not p.optional and cfg.servers[n] ~= false then names[n] = true end
+    end
+  end
+
+  --- The command of a preset when its program is installed.
+  local function command(name)
+    local user = type(cfg.servers[name]) == 'table' and cfg.servers[name] or {}
+    local preset = presets[name] or {}
+    local cmd = user.cmd or (preset.detect and preset.detect()) or preset.cmd
+      or (vim.lsp.config[name] or {}).cmd
+    if type(cmd) == 'function' or (cmd and vim.fn.executable(cmd[1]) == 1) then return cmd end
+  end
+
+  -- alternatives for one job: keep your choice, else the best ranked one that is installed
+  local commands, winners = {}, {}
+  for name in pairs(names) do commands[name] = command(name) end
+  for name, cmd in pairs(commands) do
+    local p = presets[name]
+    if cmd and p and p.group and not explicit[name] then
+      local group, best = p.group, winners[p.group]
+      local preferred = cfg.prefer[group]
+      if name == preferred or (not best or (best ~= preferred and p.rank < presets[best].rank)) then winners[group] = name end
+    end
+  end
+  local chosen = {} -- groups where you named a server yourself
+  for n in pairs(explicit) do
+    if presets[n] and presets[n].group then chosen[presets[n].group] = true end
   end
 
   for name in pairs(names) do
-    local user = type(cfg.servers[name]) == 'table' and cfg.servers[name] or {}
-    local conf = vim.tbl_deep_extend('force', vim.deepcopy(presets[name] or {}), user)
-    if next(conf) then vim.lsp.config(name, conf) end
-    local full = vim.lsp.config[name]
-    local cmd = full and full.cmd
-    if type(cmd) == 'function' or (cmd and vim.fn.executable(cmd[1]) == 1) then
-      M.enabled[#M.enabled + 1] = name
-    else
-      M.missing[#M.missing + 1] = name
+    local p = presets[name]
+    local lost = p and p.group and not explicit[name]
+      and (chosen[p.group] or (winners[p.group] ~= nil and winners[p.group] ~= name))
+    if not lost then
+      local user = type(cfg.servers[name]) == 'table' and cfg.servers[name] or {}
+      local conf = vim.deepcopy(p or {})
+      for _, key in ipairs(preset_keys) do conf[key] = nil end
+      conf = vim.tbl_deep_extend('force', conf, user)
+      if commands[name] then conf.cmd = commands[name] end
+      if next(conf) then vim.lsp.config(name, conf) end
+      if commands[name] then M.enabled[#M.enabled + 1] = name else M.missing[#M.missing + 1] = name end
     end
   end
   table.sort(M.enabled)
@@ -359,18 +254,25 @@ function M.setup(opts)
 
   local group = api.nvim_create_augroup('elsp', { clear = true })
   api.nvim_create_autocmd('LspAttach', { group = group, callback = on_attach })
-  api.nvim_create_autocmd('BufWritePre', {
-    group = group,
-    callback = function(ev)
-      if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
-        vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
-      end
+  api.nvim_create_autocmd('BufWritePre', { group = group, callback = function(ev)
+    if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
+      vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
     end
-  })
+  end })
   if cfg.progress then api.nvim_create_autocmd('LspProgress', { group = group, callback = progress }) end
 
   api.nvim_create_user_command('Elsp', function(a)
-    if a.args == 'restart' then
+    local show = a.args:match('^settings%s+(%S+)')
+    if show then
+      M.show(show)
+    elseif a.args == 'presets' then
+      local names = vim.tbl_keys(presets)
+      table.sort(names)
+      vim.ui.select(names, { prompt = 'Server settings', format_item = function(n)
+        local mark = vim.tbl_contains(M.enabled, n) and '● ' or '○ '
+        return mark .. n .. '  (' .. table.concat(presets[n].filetypes, ' ') .. ')'
+      end }, function(n) if n then M.show(n) end end)
+    elseif a.args == 'restart' then
       local clients = vim.lsp.get_clients({ bufnr = 0 })
       for _, c in ipairs(clients) do
         if vim.lsp.config[c.name] then
@@ -383,7 +285,14 @@ function M.setup(opts)
     else
       M.info()
     end
-  end, { nargs = '?', complete = function() return { 'info', 'restart', 'log' } end })
+  end, { nargs = '*', complete = function(_, line)
+    if line:match('settings%s') then
+      local names = vim.tbl_keys(presets)
+      table.sort(names)
+      return names
+    end
+    return { 'info', 'restart', 'log', 'presets', 'settings' }
+  end })
 end
 
 return M

@@ -9,8 +9,14 @@ function M.create(make_backend, emit)
   local backend
 
   local function respond(msg, body, err)
-    emit({ type = 'response', request_seq = msg.seq, command = msg.command, success = err == nil,
-      message = err, body = body or {} })
+    emit({
+      type = 'response',
+      request_seq = msg.seq,
+      command = msg.command,
+      success = err == nil,
+      message = err,
+      body = body or {}
+    })
   end
   local function event(name, body) emit({ type = 'event', event = name, body = body or {} }) end
 
@@ -49,14 +55,19 @@ function M.create(make_backend, emit)
 
   local handlers = {}
   function handlers.initialize(msg)
-    respond(msg, { supportsConfigurationDoneRequest = true, supportsSetVariable = true,
-      supportsEvaluateForHovers = true })
+    respond(msg, {
+      supportsConfigurationDoneRequest = true,
+      supportsSetVariable = true,
+      supportsEvaluateForHovers = true
+    })
     event('initialized')
   end
+
   function handlers.launch(msg)
     S.args = msg.arguments
     respond(msg)
   end
+
   function handlers.setBreakpoints(msg)
     local path = vim.fs.normalize(msg.arguments.source.path)
     local lines, out = {}, {}
@@ -68,6 +79,7 @@ function M.create(make_backend, emit)
     if backend then backend.send({ cmd = 'breakpoints', breakpoints = S.breakpoints }) end
     respond(msg, { breakpoints = out })
   end
+
   function handlers.configurationDone(msg)
     respond(msg)
     local ok, result = pcall(make_backend, S.args, S.breakpoints, vim.schedule_wrap(on_event))
@@ -77,15 +89,23 @@ function M.create(make_backend, emit)
     end
     backend = result
   end
+
   function handlers.threads(msg) respond(msg, { threads = { { id = 1, name = 'main' } } }) end
+
   function handlers.stackTrace(msg)
     local out = {}
     for i, f in ipairs(S.frames) do
-      out[i] = { id = i, name = f.name, line = f.line, column = 1,
-        source = f.path and { name = vim.fs.basename(f.path), path = f.path } or nil }
+      out[i] = {
+        id = i,
+        name = f.name,
+        line = f.line,
+        column = 1,
+        source = f.path and { name = vim.fs.basename(f.path), path = f.path } or nil
+      }
     end
     respond(msg, { stackFrames = out, totalFrames = #out })
   end
+
   function handlers.scopes(msg)
     local i = msg.arguments.frameId
     local scopes = { { name = 'Locals', variablesReference = i * 10 + 1, expensive = false } }
@@ -94,6 +114,7 @@ function M.create(make_backend, emit)
     end
     respond(msg, { scopes = scopes })
   end
+
   function handlers.variables(msg)
     local ref = msg.arguments.variablesReference
     if S.refs[ref] then
@@ -105,12 +126,14 @@ function M.create(make_backend, emit)
     local list = frame and (ref % 10 == 1 and frame.locals or frame.upvalues) or {}
     respond(msg, { variables = vim.tbl_map(variable, list) })
   end
+
   function handlers.evaluate(msg)
     ask({ cmd = 'eval', expr = msg.arguments.expression, frame = msg.arguments.frameId or 1 }, function(e)
       if e.error then return respond(msg, nil, e.error) end
       respond(msg, { result = e.value, variablesReference = 0 })
     end)
   end
+
   function handlers.setVariable(msg)
     local ref = msg.arguments.variablesReference
     if S.refs[ref] then return respond(msg, nil, 'only locals and upvalues can be changed') end
@@ -123,6 +146,7 @@ function M.create(make_backend, emit)
       respond(msg, { value = e.value })
     end)
   end
+
   for request, cmd in pairs({ continue = 'continue', next = 'next', stepIn = 'step_in', stepOut = 'step_out' }) do
     handlers[request] = function(msg)
       respond(msg)
@@ -130,7 +154,10 @@ function M.create(make_backend, emit)
     end
   end
   function handlers.disconnect(msg)
-    if backend then backend.close() backend = nil end
+    if backend then
+      backend.close()
+      backend = nil
+    end
     respond(msg)
   end
 
@@ -141,7 +168,10 @@ function M.create(make_backend, emit)
         if h then h(msg) else respond(msg, nil, 'not supported: ' .. msg.command) end
       end)
     end,
-    close = function() if backend then backend.close() backend = nil end end,
+    close = function() if backend then
+        backend.close()
+        backend = nil
+      end end,
   }
 end
 

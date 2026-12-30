@@ -35,10 +35,10 @@ end
 
 function M.textfunc(args)
   local list = args.quickfix == 1 and vim.fn.getqflist({ id = args.id, items = 1 }).items
-    or vim.fn.getloclist(args.winid, { id = args.id, items = 1 }).items
+      or vim.fn.getloclist(args.winid, { id = args.id, items = 1 }).items
   local places, width = {}, 0
   for i = args.start_idx, args.end_idx do
-    local it = list[i]
+    local it = list and list[i]
     local name = item_name(it)
     if #name > 40 then name = '…' .. name:sub(-39) end
     places[i] = it.valid == 1 and ('%s:%d'):format(name, it.lnum) or ''
@@ -46,10 +46,10 @@ function M.textfunc(args)
   end
   local out = {}
   for i = args.start_idx, args.end_idx do
-    local it = list[i]
-    local kind = it.type ~= '' and (it.type:upper() .. ' ') or ''
-    out[#out + 1] = places[i] .. string.rep(' ', width - api.nvim_strwidth(places[i])) .. ' │ ' .. kind
-      .. vim.trim((it.text:gsub('\n', ' ')))
+    local it = list and list[i]
+    local kind = it and it.type ~= '' and (it.type:upper() .. ' ') or ''
+    out[#out + 1] = it and places[i] .. string.rep(' ', width - api.nvim_strwidth(places[i])) .. ' │ ' .. kind
+        .. vim.trim((it.text:gsub('\n', ' ')))
   end
   return out
 end
@@ -82,9 +82,19 @@ function M.preview()
   if not ok then return end
   local total = api.nvim_buf_line_count(it.bufnr)
   local height = math.min(15, math.max(3, api.nvim_win_get_position(win)[1] - 3))
-  preview.win = api.nvim_open_win(it.bufnr, false, { relative = 'win', win = win, anchor = 'SW', row = -1, col = 0,
-    width = math.max(20, api.nvim_win_get_width(win) - 2), height = height, border = U.border, focusable = false,
-    title = ' ' .. item_name(it) .. ' ', noautocmd = true })
+  preview.win = api.nvim_open_win(it.bufnr, false, {
+    relative = 'win',
+    win = win,
+    anchor = 'SW',
+    row = -1,
+    col = 0,
+    width = math.max(20, api.nvim_win_get_width(win) - 2),
+    height = height,
+    border = U.border,
+    focusable = false,
+    title = ' ' .. item_name(it) .. ' ',
+    noautocmd = true
+  })
   local wo = vim.wo[preview.win][0]
   wo.cursorline, wo.number, wo.winhighlight = true, true, 'CursorLine:Visual'
   api.nvim_win_set_cursor(preview.win, { math.max(1, math.min(it.lnum, total)), 0 })
@@ -173,38 +183,41 @@ function M.edit()
   vim.bo[buf].modified = false
   vim.cmd([[syntax match Comment /^.\{-}│/]])
   U.notify('edit the text after │, then :w', nil, 'Eqf')
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
-    local changed, skipped, touched = 0, 0, {}
-    for _, line in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
-      local key, text = line:match('^(.-:%d+)│(.*)$')
-      local e = key and entries[key]
-      if e and text ~= e.text then
-        if api.nvim_buf_get_lines(e.buf, e.lnum - 1, e.lnum, false)[1] == e.text then
-          if touched[e.buf] == nil then touched[e.buf] = not vim.bo[e.buf].modified end
-          api.nvim_buf_set_text(e.buf, e.lnum - 1, 0, e.lnum - 1, #e.text, { text })
-          e.text = text
-          changed = changed + 1
-        else
+  api.nvim_create_autocmd('BufWriteCmd', {
+    buffer = buf,
+    callback = function()
+      local changed, skipped, touched = 0, 0, {}
+      for _, line in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        local key, text = line:match('^(.-:%d+)│(.*)$')
+        local e = key and entries[key]
+        if e and text ~= e.text then
+          if api.nvim_buf_get_lines(e.buf, e.lnum - 1, e.lnum, false)[1] == e.text then
+            if touched[e.buf] == nil then touched[e.buf] = not vim.bo[e.buf].modified end
+            api.nvim_buf_set_text(e.buf, e.lnum - 1, 0, e.lnum - 1, #e.text, { text })
+            e.text = text
+            changed = changed + 1
+          else
+            skipped = skipped + 1
+          end
+        elseif not e and line ~= '' then
           skipped = skipped + 1
         end
-      elseif not e and line ~= '' then
-        skipped = skipped + 1
       end
-    end
-    local files = 0
-    for b, save in pairs(touched) do
-      vim.bo[b].buflisted = true
-      files = files + 1
-      -- buffers that already had unsaved work are left for the user to save
-      if save then
-        local ok, err = pcall(api.nvim_buf_call, b, function() vim.cmd('silent noautocmd write') end)
-        if not ok then U.notify(err, 4, 'Eqf') end
+      local files = 0
+      for b, save in pairs(touched) do
+        vim.bo[b].buflisted = true
+        files = files + 1
+        -- buffers that already had unsaved work are left for the user to save
+        if save then
+          local ok, err = pcall(api.nvim_buf_call, b, function() vim.cmd('silent noautocmd write') end)
+          if not ok then U.notify(err, 4, 'Eqf') end
+        end
       end
+      vim.bo[buf].modified = false
+      U.notify(('changed %d line(s) in %d file(s)%s'):format(changed, files,
+        skipped > 0 and (', skipped ' .. skipped) or ''), skipped > 0 and 3 or 2, 'Eqf')
     end
-    vim.bo[buf].modified = false
-    U.notify(('changed %d line(s) in %d file(s)%s'):format(changed, files,
-      skipped > 0 and (', skipped ' .. skipped) or ''), skipped > 0 and 3 or 2, 'Eqf')
-  end })
+  })
 end
 
 local help = {
@@ -242,12 +255,19 @@ local function attach(buf)
   map('<', function() history(-1) end)
   map('>', function() history(1) end)
   map('E', M.edit)
-  map('q', function() close_preview() vim.cmd('close') end)
+  map('q', function()
+    close_preview()
+    vim.cmd('close')
+  end)
   map('?', function() U.float(help, { title = 'Eqf keys' }) end)
   local group = api.nvim_create_augroup('eqf_' .. buf, { clear = true })
-  api.nvim_create_autocmd('CursorMoved', { group = group, buffer = buf,
-    callback = function() if auto then M.preview() end end })
-  api.nvim_create_autocmd({ 'BufLeave', 'BufWipeout', 'BufWinLeave' }, { group = group, buffer = buf, callback = close_preview })
+  api.nvim_create_autocmd('CursorMoved', {
+    group = group,
+    buffer = buf,
+    callback = function() if auto then M.preview() end end
+  })
+  api.nvim_create_autocmd({ 'BufLeave', 'BufWipeout', 'BufWinLeave' },
+    { group = group, buffer = buf, callback = close_preview })
 end
 
 function M.setup(opts)

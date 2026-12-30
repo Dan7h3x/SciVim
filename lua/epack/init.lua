@@ -1,5 +1,6 @@
 local M = {}
-M.modules = { 'eopt', 'eauto', 'etheme', 'eui', 'epeek', 'eedit', 'esnip', 'ecomp', 'eqf', 'eformat', 'esitter', 'eterm', 'etree', 'elsp', 'ebug', 'emd', 'egit', 'edash', 'epick', 'ekey', 'ekeys' }
+M.modules = { 'eopt', 'eauto', 'etheme', 'eui', 'epeek', 'eedit', 'esnip', 'ecomp', 'eqf', 'eformat', 'esitter', 'eterm',
+  'etree', 'elsp', 'ebug', 'emd', 'egit', 'edash', 'emarks', 'etask', 'epick', 'ekey', 'ekeys' }
 
 --- require('epack').setup({ eterm = {...}, ebug = false, icons = true })
 function M.setup(opts)

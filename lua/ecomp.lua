@@ -9,7 +9,7 @@ local defaults = {
   delay = 80,
   icons = true,
   max_width = 40,
-  buffer_words = false, -- true = also offer buffer words when a language server is attached
+  buffer_words = true,  -- true = also offer buffer words when a language server is attached
   signature = true,     -- signature help after ( and ,
   documentation = true, -- the documentation window beside the menu
   cmdline = true,       -- completion while typing : / ?
@@ -18,16 +18,17 @@ local defaults = {
   disabled_filetypes = {},
   -- higher scores rank first; every part is added together
   score_offset = {
-    lsp = 40,
-    snippets = 20,
+    lsp = 100,
+    snippets = 40,
     path = 30,
-    buffer = -40,                         -- per source
+    buffer = 10,                          -- per source
     kinds = { Text = -10, Keyword = -5 }, -- per LSP kind name
     exact = 200,
     prefix = 100,
-    recent = 15, -- typed word matches, accepted lately
+    recent = 15,    -- typed word matches, accepted lately
+    preselect = 60, -- the server's suggestion
   },
-  score = nil,   -- function(item, ctx) return extra_points end  (ctx: typed, source, kind)
+  score = nil,      -- function(item, ctx) return extra_points end  (ctx: typed, source, kind)
   sources = { lsp = true, snippets = true, path = true, buffer = true },
   max_items = { snippets = 50, buffer = 40 },
   min_keyword = { snippets = 1, buffer = 3 },
@@ -110,6 +111,7 @@ function M.score(entry, typed)
   end
   local last_used = used[item.label]
   if last_used then total = total + offset.recent * math.max(1, 5 - (clock - last_used)) end
+  if item.preselect then total = total + (offset.preselect or 60) end
   -- fuzzy quality matters, but cannot outweigh the parts above on its own
   total = total + math.min(50, (entry._fuzzy_score or 0) / 10)
   if cfg.score then
@@ -232,8 +234,8 @@ local function word_items(buf, prefix, seen)
 end
 
 local function items_for(params)
-  local buf = vim.uri.from_buf(params.textDocument.uri)
-  if not api.nvim_buf_is_loaded("" .. buf) then return {} end
+  local buf = vim.uri_to_bufnr(params.textDocument.uri)
+  if not api.nvim_buf_is_loaded(buf) then return {} end
   local line = api.nvim_buf_get_lines(buf, params.position.line, params.position.line + 1, false)[1] or ''
   local col = vim.str_byteindex(line, 'utf-16', params.position.character, false)
   local before = line:sub(1, col)
@@ -400,6 +402,9 @@ end
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   vim.g.epack_ecomp = true
+  -- preselected items are ranked first above, so tell servers we honour the flag
+  vim.lsp.config('*',
+    { capabilities = { textDocument = { completion = { completionItem = { preselectSupport = true } } } } })
   -- older options are still honoured and handed to Esnip
   for ft, list in pairs(cfg.snippets or {}) do require('esnip').add(ft, list) end
   local links = {}

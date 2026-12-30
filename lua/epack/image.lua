@@ -3,9 +3,9 @@ local api, uv = vim.api, vim.uv
 local M = {}
 
 M.config = {
-  backend = 'auto',  -- 'auto' | 'kitty' | 'ueberzug' | false
-  cell_ratio = 2.0,  -- cell height / width, used to keep the aspect ratio
-  write = nil,       -- function(bytes) for terminal escapes (default: nvim_ui_send)
+  backend = 'auto', -- 'auto' | 'kitty' | 'ueberzug' | false
+  cell_ratio = 2.0, -- cell height / width, used to keep the aspect ratio
+  write = nil,      -- function(bytes) for terminal escapes (default: nvim_ui_send)
 }
 
 local extensions = { png = true, jpg = true, jpeg = true, gif = true, webp = true, bmp = true, avif = true }
@@ -24,7 +24,7 @@ end
 local function kitty_terminal()
   local env = vim.env
   return env.KITTY_WINDOW_ID ~= nil or env.TERM == 'xterm-kitty' or env.TERM == 'xterm-ghostty'
-    or env.TERM_PROGRAM == 'ghostty' or env.TERM_PROGRAM == 'WezTerm' or env.GHOSTTY_RESOURCES_DIR ~= nil
+      or env.TERM_PROGRAM == 'ghostty' or env.TERM_PROGRAM == 'WezTerm' or env.GHOSTTY_RESOURCES_DIR ~= nil
 end
 
 function M.backend()
@@ -87,8 +87,11 @@ end
 
 function M.clear()
   generation = generation + 1
-  if shown == 'kitty' then send(('\27_Ga=d,d=I,i=%d,q=2\27\\'):format(KITTY_ID))
-  elseif shown == 'ueberzug' then ueberzug({ action = 'remove', identifier = 'epack' }) end
+  if shown == 'kitty' then
+    send(('\27_Ga=d,d=I,i=%d,q=2\27\\'):format(KITTY_ID))
+  elseif shown == 'ueberzug' then
+    ueberzug({ action = 'remove', identifier = 'epack' })
+  end
   shown = nil
 end
 
@@ -134,8 +137,15 @@ function M.show(path, win)
   if backend == 'kitty' then
     return draw_kitty(path, pos.row, pos.col, cols, rows, generation) ~= false
   end
-  ueberzug({ action = 'add', identifier = 'epack', x = pos.col - 1, y = pos.row - 1,
-    max_width = cols, max_height = rows, path = path })
+  ueberzug({
+    action = 'add',
+    identifier = 'epack',
+    x = pos.col - 1,
+    y = pos.row - 1,
+    max_width = cols,
+    max_height = rows,
+    path = path
+  })
   shown = 'ueberzug'
   return true
 end
@@ -161,6 +171,7 @@ api.nvim_create_autocmd({ 'VimLeavePre', 'VimResized' }, {
   callback = function(ev)
     M.clear()
     if ev.event == 'VimLeavePre' and ueberzug_job then vim.fn.jobstop(ueberzug_job) end
-  end })
+  end
+})
 
 return M

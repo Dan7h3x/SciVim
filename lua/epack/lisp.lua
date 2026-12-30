@@ -1,4 +1,4 @@
--- Highlight queries for Lisp grammars (upstream ones are missing or very small).
+-- Bundled highlight queries for grammars whose own are missing or very small (Lisps and LaTeX).
 local M = {}
 
 local special = [["def" "define" "define-values" "define-syntax" "define-record-type" "defn" "defn-" "defmacro"
@@ -92,6 +92,29 @@ M.fennel = [[
 (lambda_form name: (_) @function)
 (macro_form name: (_) @function)
 ["(" ")" "[" "]" "{" "}"] @punctuation.bracket
+]]
+
+M.latex = [[
+(command_name) @function
+[(line_comment) (block_comment) (comment_environment)] @comment @spell
+(begin command: _ @keyword name: (curly_group_text (text) @type))
+(end command: _ @keyword name: (curly_group_text (text) @type))
+[(part) (chapter) (section) (subsection) (subsubsection) (paragraph)] @none
+(section command: _ @keyword text: (curly_group (_) @markup.heading))
+(subsection command: _ @keyword text: (curly_group (_) @markup.heading))
+(subsubsection command: _ @keyword text: (curly_group (_) @markup.heading))
+(chapter command: _ @keyword text: (curly_group (_) @markup.heading))
+(part command: _ @keyword text: (curly_group (_) @markup.heading))
+(class_include path: (curly_group_path (path) @module))
+(package_include paths: (curly_group_path_list (path) @module))
+(label_definition name: (curly_group_label (label) @label))
+(label_reference names: (curly_group_label_list (label) @markup.link))
+(citation keys: (curly_group_text_list (text) @markup.link))
+(inline_formula) @markup.math
+(displayed_equation) @markup.math
+(math_environment) @markup.math
+(key_value_pair key: (_) @property)
+["{" "}" "[" "]"] @punctuation.bracket
 ]]
 
 return M

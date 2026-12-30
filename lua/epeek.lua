@@ -41,8 +41,14 @@ local function backdrop(wins)
     local buf = api.nvim_win_get_buf(w)
     local top, bot = visible(w)
     if bot >= top then
-      api.nvim_buf_set_extmark(buf, ns, top - 1, 0, { end_row = math.min(bot, api.nvim_buf_line_count(buf)),
-        end_col = 0, hl_group = 'EpeekBackdrop', hl_eol = true, priority = 5000, strict = false })
+      api.nvim_buf_set_extmark(buf, ns, top - 1, 0, {
+        end_row = math.min(bot, api.nvim_buf_line_count(buf)),
+        end_col = 0,
+        hl_group = 'EpeekBackdrop',
+        hl_eol = true,
+        priority = 5000,
+        strict = false
+      })
     end
   end
 end
@@ -74,9 +80,15 @@ function M.matches(pattern, wins)
           local here = w == cur and lnum == cursor[1] and s - 1 == cursor[2]
           if not here and not seen[key] then
             seen[key] = true
-            found[#found + 1] = { win = w, buf = buf, row = lnum, col = s - 1, ecol = e,
+            found[#found + 1] = {
+              win = w,
+              buf = buf,
+              row = lnum,
+              col = s - 1,
+              ecol = e,
               next = line:sub(e + 1):match('^[%z\1-\127\194-\244][\128-\191]*') or '',
-              dist = math.abs(lnum - cursor[1]) * 1000 + math.abs(s - 1 - cursor[2]) }
+              dist = math.abs(lnum - cursor[1]) * 1000 + math.abs(s - 1 - cursor[2])
+            }
           end
           from = e + 1
         end
@@ -217,7 +229,10 @@ function M.treesitter()
     local mark = { virt_text = { { labels[i], 'EpeekLabel' } }, virt_text_pos = 'overlay', priority = 5002, strict = false }
     api.nvim_buf_set_extmark(0, ns, r[1], r[2], mark)
     local row, col = r[3], math.max(r[4] - 1, 0)
-    if r[4] == 0 and row > 0 then row = row - 1 col = #api.nvim_buf_get_lines(0, row, row + 1, false)[1] end
+    if r[4] == 0 and row > 0 then
+      row = row - 1
+      col = #api.nvim_buf_get_lines(0, row, row + 1, false)[1]
+    end
     api.nvim_buf_set_extmark(0, ns, row, col, mark)
   end
   vim.cmd('redraw')
@@ -232,13 +247,15 @@ end
 --- Search, then select the node around the chosen match.
 function M.treesitter_search()
   if not parse() then return end
-  M.jump({ on_jump = function(m)
-    if m.win ~= api.nvim_get_current_win() then return end
-    api.nvim_win_set_cursor(0, { m.row, m.col })
-    local node = vim.treesitter.get_node()
-    while node and node:named_child_count() == 0 and node:parent() do node = node:parent() end
-    if node then select_range(node:range()) end
-  end })
+  M.jump({
+    on_jump = function(m)
+      if m.win ~= api.nvim_get_current_win() then return end
+      api.nvim_win_set_cursor(0, { m.row, m.col })
+      local node = vim.treesitter.get_node()
+      while node and node:named_child_count() == 0 and node:parent() do node = node:parent() end
+      if node then select_range(node:range()) end
+    end
+  })
 end
 
 --- Run a pending operator somewhere else, then come back.
@@ -247,14 +264,17 @@ function M.remote_start(operator, register)
   local target = M.jump()
   if not target then return end
   local group = api.nvim_create_augroup('epeek_remote', { clear = true })
-  api.nvim_create_autocmd('SafeState', { group = group, callback = function()
-    if api.nvim_get_mode().mode ~= 'n' then return end
-    api.nvim_del_augroup_by_id(group)
-    if api.nvim_win_is_valid(win) then
-      api.nvim_set_current_win(win)
-      vim.fn.winrestview(view)
+  api.nvim_create_autocmd('SafeState', {
+    group = group,
+    callback = function()
+      if api.nvim_get_mode().mode ~= 'n' then return end
+      api.nvim_del_augroup_by_id(group)
+      if api.nvim_win_is_valid(win) then
+        api.nvim_set_current_win(win)
+        vim.fn.winrestview(view)
+      end
     end
-  end })
+  })
   api.nvim_feedkeys('"' .. register .. operator, 'mi', false)
 end
 

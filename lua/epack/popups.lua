@@ -5,11 +5,11 @@ local M = {}
 
 local defaults = {
   -- numbers above 1 are cells; 1 or less is a share of the screen
-  max_width = 50,
+  max_width = 60,
   max_height = 0.4,
-  min_width = 20,
+  min_width = 40,
   doc_width = 40,
-  doc_height = 0.3,      -- completion documentation
+  doc_height = 0.4,      -- completion documentation
   border = nil,          -- nil: the pack-wide border
   titles = true,
   hide_with_menu = true, -- no hover / signature / diagnostic window while the menu is open

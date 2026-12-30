@@ -6,21 +6,119 @@ local M = {}
 local function gh(repo, extra) return vim.tbl_extend('force', { url = 'https://github.com/' .. repo }, extra or {}) end
 local T, G = 'tree-sitter/tree-sitter-', 'tree-sitter-grammars/tree-sitter-'
 M.registry = {
-  bash = gh(T .. 'bash'), cpp = gh(T .. 'cpp', { inherits = 'c' }), -- the C queries ship with Neovim c_sharp = gh(T .. 'c-sharp'),
-  css = gh(T .. 'css'), go = gh(T .. 'go'), html = gh(T .. 'html'), java = gh(T .. 'java'),
-  javascript = gh(T .. 'javascript'), json = gh(T .. 'json'), python = gh(T .. 'python'),
-  regex = gh(T .. 'regex'), ruby = gh(T .. 'ruby'), rust = gh(T .. 'rust'), haskell = gh(T .. 'haskell'),
+  bash = gh(T .. 'bash'),
+  cpp = gh(T .. 'cpp', { inherits = 'c' }),                         -- the C queries ship with Neovim c_sharp = gh(T .. 'c-sharp'),
+  css = gh(T .. 'css'),
+  go = gh(T .. 'go'),
+  html = gh(T .. 'html'),
+  java = gh(T .. 'java'),
+  javascript = gh(T .. 'javascript'),
+  json = gh(T .. 'json'),
+  python = gh(T .. 'python'),
+  regex = gh(T .. 'regex'),
+  ruby = gh(T .. 'ruby'),
+  rust = gh(T .. 'rust'),
+  haskell = gh(T .. 'haskell'),
   php = gh(T .. 'php', { location = 'php' }),
   typescript = gh(T .. 'typescript', { location = 'typescript', inherits = 'ecma', requires = 'javascript' }),
   tsx = gh(T .. 'typescript', { location = 'tsx', inherits = 'typescript,jsx', requires = 'typescript' }),
-  toml = gh(G .. 'toml'), yaml = gh(G .. 'yaml'), zig = gh(G .. 'zig'), make = gh(G .. 'make'),
-  scheme = gh('6cdh/tree-sitter-scheme'), racket = gh('6cdh/tree-sitter-racket'),
-  commonlisp = gh(G .. 'commonlisp'), clojure = gh('sogaiu/tree-sitter-clojure'),
-  janet_simple = gh('sogaiu/tree-sitter-janet-simple'), fennel = gh('alexmozaidze/tree-sitter-fennel'),
+  toml = gh(G .. 'toml'),
+  yaml = gh(G .. 'yaml'),
+  zig = gh(G .. 'zig'),
+  make = gh(G .. 'make'),
+  scheme = gh('6cdh/tree-sitter-scheme'),
+  racket = gh('6cdh/tree-sitter-racket'),
+  commonlisp = gh(G .. 'commonlisp'),
+  clojure = gh('sogaiu/tree-sitter-clojure'),
+  janet_simple = gh('sogaiu/tree-sitter-janet-simple'),
+  fennel = gh('alexmozaidze/tree-sitter-fennel'),
+  -- documents and science (`generate`: the repository ships no parser.c, so the tree-sitter CLI builds it)
+  latex = gh('latex-lsp/tree-sitter-latex', { generate = true }),
+  bibtex = gh('latex-lsp/tree-sitter-bibtex'),
+  typst = gh('uben0/tree-sitter-typst'),
+  matlab = gh('acristoffers/tree-sitter-matlab'),
+  julia = gh(T .. 'julia'),
+  r = gh('r-lib/tree-sitter-r'),
+  fortran = gh('stadelmanma/tree-sitter-fortran'),
+  -- languages
+  kotlin = gh('fwcd/tree-sitter-kotlin'),
+  swift = gh('alex-pinkus/tree-sitter-swift', { generate = true }),
+  dart = gh('UserNobody14/tree-sitter-dart'),
+  scala = gh(T .. 'scala'),
+  ocaml = gh(T .. 'ocaml', { location = 'grammars/ocaml' }),
+  elixir = gh('elixir-lang/tree-sitter-elixir'),
+  erlang = gh('WhatsApp/tree-sitter-erlang'),
+  gleam = gh('gleam-lang/tree-sitter-gleam'),
+  nix = gh('nix-community/tree-sitter-nix'),
+  nim = gh('alaviss/tree-sitter-nim'),
+  odin = gh(G .. 'odin'),
+  perl = gh('tree-sitter-perl/tree-sitter-perl', { generate = true }),
+  elm = gh('elm-tooling/tree-sitter-elm'),
+  solidity = gh('JoranHonig/tree-sitter-solidity'),
+  asm = gh('RubixDev/tree-sitter-asm'),
+  -- shell, build, infrastructure and data
+  powershell = gh('airbus-cert/tree-sitter-powershell'),
+  fish = gh('ram02z/tree-sitter-fish'),
+  sql = gh('DerekStride/tree-sitter-sql', { generate = true }),
+  dockerfile = gh('camdencheek/tree-sitter-dockerfile'),
+  cmake = gh('uyha/tree-sitter-cmake'),
+  ninja = gh('alemuller/tree-sitter-ninja'),
+  hcl = gh(G .. 'hcl'),
+  terraform = gh(G .. 'hcl', { location = 'dialects/terraform' }),
+  ini = gh('justinmk/tree-sitter-ini'),
+  diff = gh('the-mikedavis/tree-sitter-diff'),
+  gitcommit = gh('gbprod/tree-sitter-gitcommit'),
+  git_rebase = gh('the-mikedavis/tree-sitter-git-rebase'),
+  graphql = gh('bkegley/tree-sitter-graphql'),
+  proto = gh('treywood/tree-sitter-proto'),
+  kdl = gh(G .. 'kdl'),
+  ssh_config = gh(G .. 'ssh-config'),
+  requirements = gh(G .. 'requirements'),
+  prisma = gh('victorhqc/tree-sitter-prisma'),
+  -- web and graphics
+  vue = gh(G .. 'vue'),
+  svelte = gh(G .. 'svelte'),
+  scss = gh('serenadeai/tree-sitter-scss', { inherits = 'css', requires = 'css' }),
+  xml = gh(G .. 'xml', { location = 'xml' }),
+  glsl = gh(G .. 'glsl'),
+  wgsl = gh('szebniok/tree-sitter-wgsl'),
 }
 
-M.aliases = { janet = 'janet_simple', lisp = 'commonlisp', common_lisp = 'commonlisp' }
-local filetypes = { commonlisp = 'lisp', janet_simple = 'janet' }
+M.aliases = {
+  janet = 'janet_simple',
+  lisp = 'commonlisp',
+  common_lisp = 'commonlisp',
+  tex = 'latex',
+  cs = 'c_sharp',
+  csharp = 'c_sharp',
+  ['c++'] = 'cpp',
+  rs = 'rust',
+  py = 'python',
+  js = 'javascript',
+  ts = 'typescript',
+  md = 'markdown',
+  docker = 'dockerfile',
+  tf = 'terraform',
+  octave = 'matlab',
+  bib = 'bibtex'
+}
+-- parsers whose name differs from the filetype
+local filetypes = {
+  commonlisp = 'lisp',
+  janet_simple = 'janet',
+  latex = { 'tex', 'plaintex' },
+  bibtex = 'bib',
+  c_sharp = 'cs',
+  tsx = 'typescriptreact',
+  javascript = 'javascriptreact',
+  bash = { 'sh', 'zsh' },
+  ssh_config = 'sshconfig',
+  git_rebase = 'gitrebase',
+  terraform = { 'terraform', 'terraform-vars' },
+  ini = { 'dosini', 'confini' },
+  powershell = 'ps1',
+  glsl = { 'glsl', 'vert', 'frag' }
+}
 local lisps = { scheme = true, racket = true, commonlisp = true, clojure = true, janet_simple = true, fennel = true }
 local lisp_query = require('epack.lisp')
 
@@ -29,7 +127,7 @@ local defaults = {
   ensure_installed = {}, -- installed in the background at startup
   highlight = true,
   folding = false,
-  context = true,        -- sticky enclosing function/class header
+  context = true, -- sticky enclosing function/class header
   context_lines = 3,
   keys = true,
 }
@@ -59,12 +157,64 @@ local function write_query(dir, name, text)
   local out = fs.joinpath(site(), 'queries', dir)
   vim.fn.mkdir(out, 'p')
   local fd = io.open(fs.joinpath(out, name .. '.scm'), 'w')
-  if fd then fd:write(text) fd:close() end
+  if fd then
+    fd:write(text)
+    fd:close()
+  end
 end
 
 -- predicates from the tree-sitter CLI that Neovim does not implement
 local function clean(text)
   return (text:gsub('%(#is%-not%?[^%)]*%)', ''):gsub('%(#is%?[^%)]*%)', ''))
+end
+
+--- Split a query into its top-level patterns.
+local function patterns_of(text)
+  local out, depth, i, start = {}, 0, 1, 1
+  local n = #text
+  while i <= n do
+    local c = text:sub(i, i)
+    if c == ';' then
+      i = (text:find('\n', i, true) or n)
+    elseif c == '"' then
+      i = i + 1
+      while i <= n and text:sub(i, i) ~= '"' do i = i + (text:sub(i, i) == '\\' and 2 or 1) end
+      if depth == 0 then
+        -- a top-level string such as "if" @keyword
+        local _, e = text:find('^%s*[?*+]?%s*@[%w_%.%-]+', i + 1)
+        out[#out + 1] = text:sub(start, e or i)
+        i = e or i
+        start = i + 1
+      end
+    elseif c == '(' or c == '[' then
+      depth = depth + 1
+    elseif c == ')' or c == ']' then
+      depth = depth - 1
+      if depth == 0 then
+        local at = i
+        while true do
+          local _, e = text:find('^%s*[?*+]?%s*@[%w_%.%-]+', at + 1)
+          if not e then break end
+          at = e
+        end
+        out[#out + 1] = text:sub(start, at)
+        i, start = at, at + 1
+      end
+    end
+    i = i + 1
+  end
+  return out
+end
+
+--- Keep the patterns this parser accepts; upstream queries often lag behind their grammar.
+function M.salvage(lang, text)
+  if pcall(ts.query.parse, lang, text) then return text, 0 end
+  local good, dropped = {}, 0
+  for _, pattern in ipairs(patterns_of(text)) do
+    if pcall(ts.query.parse, lang, pattern) then good[#good + 1] = pattern else dropped = dropped + 1 end
+  end
+  if #good == 0 then return nil, dropped end
+  return table.concat(good, '\n'), dropped
 end
 
 local function install_queries(lang, repo, spec)
@@ -77,8 +227,10 @@ local function install_queries(lang, repo, spec)
     end
     return skipped
   end
-  local dirs = { fs.joinpath(repo, 'queries', lang), fs.joinpath(repo, 'queries') }
-  if spec.location then table.insert(dirs, 2, fs.joinpath(repo, spec.location, 'queries')) end
+  local dirs = { fs.joinpath(repo, 'queries', 'neovim'), fs.joinpath(repo, 'queries', lang), fs.joinpath(repo, 'queries') }
+  if spec.location then
+    table.insert(dirs, 2, fs.joinpath(repo, spec.location, 'queries'))
+  end
   for _, name in ipairs({ 'highlights', 'injections', 'locals', 'folds', 'indents' }) do
     local text
     for _, d in ipairs(dirs) do
@@ -87,8 +239,11 @@ local function install_queries(lang, repo, spec)
     end
     if text then
       text = clean(text)
-      if spec.inherits then text = '; inherits: ' .. spec.inherits .. '\n' .. text end
-      local good = pcall(ts.query.parse, lang, (text:gsub('^; inherits:[^\n]*\n', '')))
+      local kept = M.salvage(lang, text)
+      local good = kept ~= nil
+      if good then
+        text = spec.inherits and ('; inherits: ' .. spec.inherits .. '\n' .. kept) or kept
+      end
       if good and lang == 'javascript' and name == 'highlights' then
         -- split so TypeScript can inherit the shared part without the JSX patterns
         write_query('ecma', name, text)
@@ -125,8 +280,10 @@ function M.install(lang, done)
     for _, cb in pairs(waiting) do cb(ok) end
   end
   if not spec then return finish(false, 'unknown language: ' .. lang) end
-  local cc = vim.env.CC or (vim.fn.executable('cc') == 1 and 'cc') or (vim.fn.executable('gcc') == 1 and 'gcc') or 'clang'
-  if vim.fn.executable('git') == 0 or vim.fn.executable(cc) == 0 then return finish(false, 'git and a C compiler are required') end
+  local cc = vim.env.CC or (vim.fn.executable('cc') == 1 and 'cc') or (vim.fn.executable('gcc') == 1 and 'gcc') or
+  'clang'
+  if vim.fn.executable('git') == 0 or vim.fn.executable(cc) == 0 then return finish(false,
+      'git and a C compiler are required') end
   pending[lang] = waiting
   local tmp = vim.fn.tempname()
   local function step(cmd, cwd, next)
@@ -144,8 +301,14 @@ function M.install(lang, done)
     local root = spec.location and fs.joinpath(tmp, spec.location) or tmp
     local src = fs.joinpath(root, 'src')
     if not uv.fs_stat(fs.joinpath(src, 'parser.c')) then
+      if spec.generate and not spec.generated and vim.fn.executable('tree-sitter') == 1 then
+        spec = vim.tbl_extend('force', spec, { generated = true })
+        notify(lang .. ': generating the parser (this can take a minute)…')
+        return step({ 'tree-sitter', 'generate' }, root, build)
+      end
       vim.fn.delete(tmp, 'rf')
-      return finish(false, lang .. ': repository has no generated parser.c')
+      return finish(false, lang .. (spec.generate and ': needs the tree-sitter CLI (and node) to generate the parser'
+        or ': repository has no generated parser.c'))
     end
     local cmd = { cc, '-shared', '-fPIC', '-Os', '-I', src, fs.joinpath(src, 'parser.c') }
     if uv.fs_stat(fs.joinpath(src, 'scanner.c')) then cmd[#cmd + 1] = fs.joinpath(src, 'scanner.c') end
@@ -167,18 +330,19 @@ function M.install(lang, done)
       for _, b in ipairs(api.nvim_list_bufs()) do
         if api.nvim_buf_is_loaded(b) and ts.language.get_lang(vim.bo[b].filetype) == lang then M.start(b) end
       end
-      finish(true, lang .. ' installed' .. (#skipped > 0 and (' (skipped queries: ' .. table.concat(skipped, ', ') .. ')') or ''))
+      finish(true,
+        lang .. ' installed' .. (#skipped > 0 and (' (skipped queries: ' .. table.concat(skipped, ', ') .. ')') or ''))
     end)
   end
   local function fetch()
-  notify('installing ' .. lang .. '…')
-  local clone = { 'git', 'clone', '--quiet', '--depth', '1', spec.url, tmp }
-  step(clone, nil, function()
-    if not spec.rev then return build() end
-    step({ 'git', 'fetch', '--quiet', '--depth', '1', 'origin', spec.rev }, tmp, function()
-      step({ 'git', 'checkout', '--quiet', 'FETCH_HEAD' }, tmp, build)
+    notify('installing ' .. lang .. '…')
+    local clone = { 'git', 'clone', '--quiet', '--depth', '1', spec.url, tmp }
+    step(clone, nil, function()
+      if not spec.rev then return build() end
+      step({ 'git', 'fetch', '--quiet', '--depth', '1', 'origin', spec.rev }, tmp, function()
+        step({ 'git', 'checkout', '--quiet', 'FETCH_HEAD' }, tmp, build)
+      end)
     end)
-  end)
   end
   if spec.requires and not M.has_parser(spec.requires) then
     return M.install(spec.requires, function(ok)
@@ -218,22 +382,40 @@ function M.manager()
   local function lang() return api.nvim_get_current_line():match('^%s+([%w_]+)') end
   U.map('n', 'i', function()
     local l = lang()
-    if l and M.registry[l] then close() M.install(l) end
+    if l and M.registry[l] then
+      close()
+      M.install(l)
+    end
   end, { buffer = buf })
-  U.map('n', 'x', function() local l = lang() if l then close() M.uninstall(l) end end, { buffer = buf })
-  U.map('n', 'U', function() close() for _, l in ipairs(M.installed()) do if M.registry[l] then M.install(l) end end end,
+  U.map('n', 'x', function()
+    local l = lang()
+    if l then
+      close()
+      M.uninstall(l)
+    end
+  end, { buffer = buf })
+  U.map('n', 'U', function()
+      close()
+      for _, l in ipairs(M.installed()) do if M.registry[l] then M.install(l) end end
+    end,
     { buffer = buf })
 end
 
 -- nodes ---------------------------------------------------------------------
-local function set(list) local s = {} for _, v in ipairs(list) do s[v] = true end return s end
+local function set(list)
+  local s = {}
+  for _, v in ipairs(list) do s[v] = true end
+  return s
+end
 M.kinds = {
   ['function'] = set({ 'function_definition', 'function_declaration', 'method_definition', 'method_declaration',
     'function_item', 'arrow_function', 'func_literal', 'function_expression', 'lambda_expression',
-    'closure_expression', 'method', 'singleton_method', 'constructor_declaration' }),
+    'closure_expression', 'method', 'singleton_method', 'constructor_declaration', 'short_function_definition',
+    'generic_environment', 'math_environment', 'function_clause', 'subroutine' }),
   class = set({ 'class_definition', 'class_declaration', 'class_specifier', 'struct_specifier', 'struct_item',
     'impl_item', 'trait_item', 'enum_item', 'interface_declaration', 'enum_declaration', 'type_declaration',
-    'class', 'module' }),
+    'class', 'module', 'chapter', 'section', 'subsection', 'subsubsection', 'class_definition', 'module_definition',
+    'struct_definition', 'object_definition', 'protocol_declaration' }),
   conditional = set({ 'if_statement', 'if_expression', 'switch_statement', 'switch_expression', 'match_statement',
     'match_expression', 'case_statement', 'expression_switch_statement' }),
   loop = set({ 'for_statement', 'while_statement', 'for_in_statement', 'for_expression', 'while_expression',
@@ -280,11 +462,11 @@ local function lisp_match(node, kind, buf)
   local word = ts.get_node_text(head, buf)
   if kind == 'function' then
     return word == 'fn' or word == 'lambda' or word:match('^def[%w%-]*$') ~= nil
-      and not word:match('^def[%w%-]*class') and not word:match('struct') and not word:match('record')
+        and not word:match('^def[%w%-]*class') and not word:match('struct') and not word:match('record')
   end
   if kind == 'class' then
     return word:match('^defclass') ~= nil or word:match('struct') ~= nil or word:match('record') ~= nil
-      or word == 'deftype' or word == 'defprotocol'
+        or word == 'deftype' or word == 'defprotocol'
   end
   return false
 end
@@ -319,7 +501,10 @@ function M.nodes(kind, buf)
   if not parser then return {} end
   local tick = api.nvim_buf_get_changedtick(buf)
   local c = cache[buf]
-  if not c or c.tick ~= tick then c = { tick = tick } cache[buf] = c end
+  if not c or c.tick ~= tick then
+    c = { tick = tick }
+    cache[buf] = c
+  end
   if c[kind] then return c[kind] end
   parser:parse(true)
   local out = {}
@@ -331,7 +516,7 @@ function M.nodes(kind, buf)
       for _, node in query:iter_captures(tree:root(), buf) do
         if kind == 'parameter' then
           if not M.kinds.comment[node:type()] then out[#out + 1] = node end
-        -- a bare `struct x` type reference is not a definition
+          -- a bare `struct x` type reference is not a definition
         elseif not (node:type() == 'struct_specifier' and #node:field('body') == 0) then
           out[#out + 1] = node
         end
@@ -395,7 +580,10 @@ function M.goto_node(kind, forward, to_end)
   for _, n in ipairs(M.nodes(kind)) do
     local sr, sc, er, ec = n:range()
     if to_end then
-      if ec == 0 and er > sr then er = er - 1 ec = #(api.nvim_buf_get_lines(0, er, er + 1, false)[1] or '') end
+      if ec == 0 and er > sr then
+        er = er - 1
+        ec = #(api.nvim_buf_get_lines(0, er, er + 1, false)[1] or '')
+      end
       positions[#positions + 1] = { er, math.max(ec - 1, 0) }
     else
       positions[#positions + 1] = { sr, sc }
@@ -431,7 +619,10 @@ local function inner_range(node, kind)
   end
   local first, last
   for child in body:iter_children() do
-    if child:named() then first = first or child last = child end
+    if child:named() then
+      first = first or child
+      last = child
+    end
   end
   if not first then return body:range() end
   local sr, sc = first:start()
@@ -441,7 +632,10 @@ end
 
 local function select_range(sr, sc, er, ec)
   local function line(r) return api.nvim_buf_get_lines(0, r, r + 1, false)[1] or '' end
-  if ec == 0 and er > sr then er = er - 1 ec = #line(er) end
+  if ec == 0 and er > sr then
+    er = er - 1
+    ec = #line(er)
+  end
   local linewise = line(sr):sub(1, sc):match('^%s*$') and line(er):sub(ec + 1):match('^%s*$') and er > sr
   local last = math.max(ec - 1, 0)
   if last > 0 and last < #line(er) then last = last + vim.str_utf_start(line(er), last + 1) end
@@ -538,7 +732,7 @@ local function search_source(source, lang, pattern, where)
           node = node:parent()
         end
         good = where == 'comments' and in_comment or where == 'strings' and in_string
-          or where == 'code' and not (in_comment or in_string)
+            or where == 'code' and not (in_comment or in_string)
       end
       if good then out[#out + 1] = { row = i - 1, col = s - 1, old = pattern } end
       from = e + 1
@@ -574,8 +768,12 @@ end
 local function sources(project)
   local out = {}
   local function add_buf(buf, file)
-    out[#out + 1] = { file = file, buf = buf, ft = vim.bo[buf].filetype,
-      text = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') }
+    out[#out + 1] = {
+      file = file,
+      buf = buf,
+      ft = vim.bo[buf].filetype,
+      text = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n')
+    }
   end
   if not project then
     add_buf(api.nvim_get_current_buf(), api.nvim_buf_get_name(0))
@@ -584,7 +782,10 @@ local function sources(project)
   local root = U.root(0)
   local ok, list = U.run({ 'git', 'ls-files', '-co', '--exclude-standard' }, { cwd = root })
   if not ok then ok, list = U.run({ 'rg', '--files' }, { cwd = root }) end
-  if not ok then notify('project search needs git or rg', 3) return out end
+  if not ok then
+    notify('project search needs git or rg', 3)
+    return out
+  end
   for _, rel in ipairs(vim.split(list, '\n', { trimempty = true })) do
     local file = fs.normalize(fs.joinpath(root, rel))
     local buf = vim.fn.bufnr('^' .. vim.fn.fnameescape(file) .. '$')
@@ -685,17 +886,23 @@ function M.review(matches)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modified = false
   U.map('n', 'q', '<cmd>bwipeout!<cr>', { buffer = buf, nowait = true })
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
-    local chosen = {}
-    for _, l in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
-      local i = tonumber(l:match('^(%d+)│'))
-      if i and matches[i] then chosen[#chosen + 1] = matches[i] matches[i] = nil end
+  api.nvim_create_autocmd('BufWriteCmd', {
+    buffer = buf,
+    callback = function()
+      local chosen = {}
+      for _, l in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        local i = tonumber(l:match('^(%d+)│'))
+        if i and matches[i] then
+          chosen[#chosen + 1] = matches[i]
+          matches[i] = nil
+        end
+      end
+      local n = M.apply(chosen)
+      vim.bo[buf].modified = false
+      notify(('replaced %d match(es)'):format(n))
+      vim.schedule(function() if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end end)
     end
-    local n = M.apply(chosen)
-    vim.bo[buf].modified = false
-    notify(('replaced %d match(es)'):format(n))
-    vim.schedule(function() if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end end)
-  end })
+  })
 end
 
 function M.replace(project)
@@ -720,8 +927,13 @@ function M.structural(project)
       local found = M.collect({ query = query, project = project, template = template ~= '' and template or nil })
       if template ~= '' then return M.review(found) end
       local items = vim.tbl_map(function(m)
-        return { bufnr = m.buf, filename = not m.buf and m.file or nil, lnum = m.row + 1, col = m.col + 1,
-          text = vim.trim(m.line or m.old) }
+        return {
+          bufnr = m.buf,
+          filename = not m.buf and m.file or nil,
+          lnum = m.row + 1,
+          col = m.col + 1,
+          text = vim.trim(m.line or m.old)
+        }
       end, found)
       vim.fn.setqflist({}, ' ', { title = query, items = items })
       vim.cmd('botright copen')
@@ -783,9 +995,9 @@ local function ancestors()
     local t = node:type()
     local lisp = lisps[parser:lang()]
     if M.kinds['function'][t] or M.kinds.class[t]
-      or t == 'fn_form' or t == 'macro_form'
-      or (lisp and lisp_lists[t] and (lisp_match(node, 'function', 0) or lisp_match(node, 'class', 0)
-        or (node:named_child(0) and node:named_child(0):type() == 'defun'))) then
+        or t == 'fn_form' or t == 'macro_form'
+        or (lisp and lisp_lists[t] and (lisp_match(node, 'function', 0) or lisp_match(node, 'class', 0)
+          or (node:named_child(0) and node:named_child(0):type() == 'defun'))) then
       table.insert(out, 1, node)
     end
     node = node:parent()
@@ -812,8 +1024,12 @@ function M.outline()
         p = p:parent()
       end
       local r, c = n:start()
-      items[#items + 1] = { r = r, c = c, text = string.rep('  ', depth)
-        .. (M.kinds.class[n:type()] and '◆ ' or 'ƒ ') .. name }
+      items[#items + 1] = {
+        r = r,
+        c = c,
+        text = string.rep('  ', depth)
+            .. (M.kinds.class[n:type()] and '◆ ' or 'ƒ ') .. name
+      }
     end
   end
   if #items == 0 then return notify('no symbols found (is a parser installed?)') end
@@ -861,9 +1077,23 @@ function M.update_context()
   api.nvim_buf_set_lines(ctx.buf, 0, -1, false, lines)
   local lang = lang_of(vim.bo.filetype)
   if lang then pcall(ts.start, ctx.buf, lang) end
-  local ok, w = pcall(api.nvim_open_win, ctx.buf, false, { relative = 'win', win = win, row = 0, col = off,
-    width = width, height = #lines, focusable = false, style = 'minimal', border = 'none', zindex = 20, noautocmd = true })
-  if ok then ctx.win, ctx.key = w, key vim.wo[w].winhighlight = 'NormalFloat:EsitterContext' end
+  local ok, w = pcall(api.nvim_open_win, ctx.buf, false, {
+    relative = 'win',
+    win = win,
+    row = 0,
+    col = off,
+    width = width,
+    height = #lines,
+    focusable = false,
+    style = 'minimal',
+    border = 'none',
+    zindex = 20,
+    noautocmd = true
+  })
+  if ok then
+    ctx.win, ctx.key = w, key
+    vim.wo[w].winhighlight = 'NormalFloat:EsitterContext'
+  end
 end
 
 function M.start(buf)
@@ -887,10 +1117,13 @@ local function keymaps()
     U.map({ 'n', 'x', 'o' }, '[' .. key, function() M.goto_node(kind, false) end, { desc = 'Previous ' .. kind })
   end
   for key, kind in pairs({ f = 'function', k = 'class' }) do
-    U.map({ 'n', 'x', 'o' }, ']' .. key:upper(), function() M.goto_node(kind, true, true) end, { desc = 'Next ' .. kind .. ' end' })
-    U.map({ 'n', 'x', 'o' }, '[' .. key:upper(), function() M.goto_node(kind, false, true) end, { desc = 'Previous ' .. kind .. ' end' })
+    U.map({ 'n', 'x', 'o' }, ']' .. key:upper(), function() M.goto_node(kind, true, true) end,
+      { desc = 'Next ' .. kind .. ' end' })
+    U.map({ 'n', 'x', 'o' }, '[' .. key:upper(), function() M.goto_node(kind, false, true) end,
+      { desc = 'Previous ' .. kind .. ' end' })
   end
-  local objects = { f = 'function', c = 'class', a = 'parameter', l = 'loop', i = 'conditional', F = 'call', ['/'] = 'comment', e = 'form' }
+  local objects = { f = 'function', c = 'class', a = 'parameter', l = 'loop', i = 'conditional', F = 'call', ['/'] =
+  'comment', e = 'form' }
   for key, kind in pairs(objects) do
     U.map({ 'x', 'o' }, 'a' .. key, function() M.select(kind, false) end, { desc = 'a ' .. kind })
     U.map({ 'x', 'o' }, 'i' .. key, function() M.select(kind, true) end, { desc = 'inner ' .. kind })
@@ -900,13 +1133,13 @@ local function keymaps()
   U.map('x', '<M-Up>', 'an', { remap = true, desc = 'Grow selection' })
   U.map('x', '<M-Down>', 'in', { remap = true, desc = 'Shrink selection' })
   local maps = {
-    { '<leader>a', function() M.swap(1) end, 'swap next' }, { '<leader>A', function() M.swap(-1) end, 'swap previous' },
-    { '<leader>sr', function() M.rename() end, 'rename in scope' },
-    { '<leader>sR', function() M.replace(false) end, 'replace in buffer' },
-    { '<leader>sP', function() M.replace(true) end, 'replace in project' },
+    { '<leader>a',  function() M.swap(1) end,           'swap next' }, { '<leader>A', function() M.swap(-1) end, 'swap previous' },
+    { '<leader>sr', function() M.rename() end,          'rename in scope' },
+    { '<leader>sR', function() M.replace(false) end,    'replace in buffer' },
+    { '<leader>sP', function() M.replace(true) end,     'replace in project' },
     { '<leader>sq', function() M.structural(false) end, 'query buffer' },
-    { '<leader>sQ', function() M.structural(true) end, 'query project' },
-    { '<leader>so', M.outline, 'outline' }, { '<leader>sm', M.manager, 'parser manager' },
+    { '<leader>sQ', function() M.structural(true) end,  'query project' },
+    { '<leader>so', M.outline,                          'outline' }, { '<leader>sm', M.manager, 'parser manager' },
   }
   for _, m in ipairs(maps) do U.map('n', m[1], m[2], { desc = 'Esitter: ' .. m[3] }) end
 end
@@ -918,18 +1151,29 @@ function M.setup(opts)
   for lang, ft in pairs(filetypes) do ts.language.register(lang, ft) end
   if not vim.list_contains(vim.opt.runtimepath:get(), site()) then vim.opt.runtimepath:prepend(site()) end
   local group = api.nvim_create_augroup('esitter', { clear = true })
-  api.nvim_create_autocmd('FileType', { group = group, callback = function(ev)
-    vim.schedule(function() if api.nvim_buf_is_valid(ev.buf) then M.start(ev.buf) end end)
-  end })
-  api.nvim_create_autocmd({ 'CursorMoved', 'WinScrolled', 'BufEnter', 'WinResized' }, { group = group,
-    callback = function() pcall(M.update_context) end })
+  api.nvim_create_autocmd('FileType', {
+    group = group,
+    callback = function(ev)
+      vim.schedule(function() if api.nvim_buf_is_valid(ev.buf) then M.start(ev.buf) end end)
+    end
+  })
+  api.nvim_create_autocmd({ 'CursorMoved', 'WinScrolled', 'BufEnter', 'WinResized' }, {
+    group = group,
+    callback = function() pcall(M.update_context) end
+  })
   api.nvim_create_autocmd({ 'WinLeave', 'BufLeave', 'CmdwinEnter' }, { group = group, callback = close_context })
   api.nvim_create_autocmd('BufWipeout', { group = group, callback = function(ev) cache[ev.buf] = nil end })
   if cfg.keys then keymaps() end
 
-  local subs = { manager = M.manager, outline = M.outline, rename = function() M.rename() end,
-    replace = function() M.replace(false) end, project = function() M.replace(true) end,
-    query = function() M.structural(false) end, inspect = function() vim.cmd('InspectTree') end }
+  local subs = {
+    manager = M.manager,
+    outline = M.outline,
+    rename = function() M.rename() end,
+    replace = function() M.replace(false) end,
+    project = function() M.replace(true) end,
+    query = function() M.structural(false) end,
+    inspect = function() vim.cmd('InspectTree') end
+  }
   api.nvim_create_user_command('Esitter', function(a)
     local sub = a.fargs[1]
     if sub == 'install' or sub == 'update' then
@@ -940,10 +1184,14 @@ function M.setup(opts)
     else
       (subs[sub or 'manager'] or M.manager)()
     end
-  end, { nargs = '*', complete = function(_, line)
-    if line:match('install%s') or line:match('update%s') then return vim.list_extend(vim.tbl_keys(M.registry), vim.tbl_keys(M.aliases)) end
-    return vim.list_extend({ 'install', 'update', 'uninstall' }, vim.tbl_keys(subs))
-  end })
+  end, {
+    nargs = '*',
+    complete = function(_, line)
+      if line:match('install%s') or line:match('update%s') then return vim.list_extend(vim.tbl_keys(M.registry),
+          vim.tbl_keys(M.aliases)) end
+      return vim.list_extend({ 'install', 'update', 'uninstall' }, vim.tbl_keys(subs))
+    end
+  })
 
   for _, lang in ipairs(cfg.ensure_installed) do
     if not M.has_parser(M.aliases[lang] or lang) then M.install(lang) end

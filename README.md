@@ -1,6 +1,6 @@
-# epack: twenty-one plugins for Neovim 0.12+
+# epack: twenty-three plugins for Neovim 0.12+
 
-Eterm, Etree, Elsp, Ebug, Emd, Edash, Egit, Esitter, Eui, Ecomp, Eqf, Eedit, Ekeys, Eformat, Etheme, Epeek, Esnip, Epick, Eopt, Eauto and Ekey. Pure Lua on Neovim builtins, no plugin dependencies.
+Eterm, Etree, Elsp, Ebug, Emd, Edash, Egit, Esitter, Eui, Ecomp, Eqf, Eedit, Ekeys, Eformat, Etheme, Epeek, Esnip, Epick, Eopt, Eauto, Ekey, Emarks and Etask. Pure Lua on Neovim builtins, no plugin dependencies.
 
 ## Install
 
@@ -289,6 +289,45 @@ or tags, `</tag>` added in markup files, and `<M-e>` to move the closer past the
 Hover, signature help and diagnostic popups close when the menu opens and don't open over it.
 `popups = { hide_with_menu = false }` allows them. `ecomp = { documentation = false }` also removes the
 documentation window beside the menu.
+
+## More languages
+`:Esitter install latex typst matlab julia r kotlin swift elixir sql dockerfile vue ...` (`:Esitter` lists all).
+LaTeX, Swift, Perl and SQL ship no prebuilt parser, so they also need the `tree-sitter` CLI and Node.js.
+Query patterns that don't match the current grammar are dropped instead of losing the whole file.
+
+## Language server presets
+85 presets in `lua/epack/servers.lua`, with their settings written out. Installed ones start by themselves.
+
+| Job | Alternatives (first installed wins) |
+|---|---|
+| Python types | basedpyright, pyright, ty, pyrefly, zuban (ruff runs alongside) |
+| TypeScript | tsgo (TypeScript 7), vtsls, ts_ls |
+| Common Lisp | sextant |
+| LaTeX, Typst, MATLAB | texlab, tinymist, matlab_ls |
+
+```lua
+elsp = {
+  prefer = { python = 'ty', typescript = 'vtsls' },
+  servers = {
+    pyrefly = { settings = { python = { pyrefly = { typeCheckingMode = 'default' } } } },
+    harper_ls = {},          -- optional servers start only when listed
+    clangd = false,
+  },
+}
+```
+`:Elsp settings ty` shows a server's settings as Lua you can copy; `:Elsp presets` browses them all.
+`pyrefly` reports few type errors without a config file unless you set `typeCheckingMode`.
+`matlab_ls` needs a MATLAB installation and `MATLAB.installPath`.
+
+## Emarks: working files (per project)
+`<leader>ja` mark · `<leader>jj` list (reorder or delete lines, `:w`) · `<M-1>`..`<M-4>` or `<leader>j1`.. jump.
+
+## Etask: build and test
+`<leader>oo` runs a task found in Makefile, justfile, package.json, Cargo, Go, Python or `.vscode/tasks.json`;
+errors go to quickfix. `<leader>or` again · `<leader>os` stop · `<leader>ot` run in a terminal.
+Tasks come from the project's own files, so only run them in projects you trust.
+
+`TODO:`, `FIXME:`, `HACK:` and `NOTE:` are highlighted (`eui = { todo = false }` to turn off).
 
 ## Performance
 `setup` turns on `vim.loader` (cached bytecode); use `loader = false` to leave it off. Git signs, explorer git marks and

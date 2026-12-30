@@ -1284,6 +1284,127 @@ test('skim streaming', function()
   c.stop()
 end)
 
+test('light theme contrast', function()
+  local p = require('etheme').palettes.light
+  local function lum(hex)
+    local function c(i) local v = tonumber(hex:sub(i, i + 1), 16) / 255 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    return 0.2126 * c(2) + 0.7152 * c(4) + 0.0722 * c(6)
+  end
+  local function ratio(a, b) local x, y = lum(a), lum(b) if x < y then x, y = y, x end return (x + 0.05) / (y + 0.05) end
+  local low = {}
+  for n, need in pairs({ fg = 10, fg_dim = 7, comment = 5, red = 6.5, orange = 6.5, yellow = 6.5, green = 6.5, teal = 6.5,
+    sky = 6.5, blue = 6.5, lavender = 6.5, mauve = 6.5, pink = 6.5 }) do
+    local r = ratio(p[n], p.bg)
+    if r < need then low[#low + 1] = ('%s %.2f'):format(n, r) end
+    if ratio(p[n], p.overlay) < 3.5 then low[#low + 1] = n .. ' on selection' end
+  end
+  check('readable on paper', #low == 0, low)
+end)
+
+test('grammar registry', function()
+  local s = require('esitter')
+  for _, lang in ipairs({ 'latex', 'typst', 'matlab', 'julia', 'kotlin', 'elixir', 'sql', 'vue', 'dockerfile' }) do
+    check('registry ' .. lang, s.registry[lang] ~= nil)
+  end
+  check('aliases', s.aliases.tex == 'latex' and s.aliases.tf == 'terraform')
+  local text, dropped = s.salvage('lua', '(identifier) @variable\n(no_such_node) @error\n"local" @keyword\n[(string) (number)] @constant ; (x\n')
+  check('bad query patterns dropped', dropped == 1 and text:find('@variable') and text:find('@keyword') and text:find('@constant')
+    and pcall(vim.treesitter.query.parse, 'lua', text), { text, dropped })
+end)
+
+test('server presets', function()
+  local e = require('elsp')
+  local bin = tmp .. '/fakebin'
+  for _, n in ipairs({ 'ty', 'pyrefly', 'basedpyright-langserver', 'sextant', 'texlab' }) do
+    write(bin .. '/' .. n, '#!/bin/sh\nexit 0\n') vim.uv.fs_chmod(bin .. '/' .. n, 493)
+  end
+  local path = vim.env.PATH
+  vim.env.PATH = bin .. ':' .. path
+  local function enabled(opts)
+    e.setup(opts)
+    local set = {}
+    for _, n in ipairs(e.enabled) do set[n] = true end
+    for _, n in ipairs(e.enabled) do vim.lsp.enable(n, false) end
+    return set
+  end
+  local d = enabled({})
+  check('one python checker', d.basedpyright and not d.ty and not d.pyrefly and d.sextant and d.texlab, e.enabled)
+  d = enabled({ prefer = { python = 'ty' } })
+  check('preference', d.ty and not d.basedpyright and not d.pyrefly, e.enabled)
+  d = enabled({ servers = { pyrefly = {} } })
+  check('listed wins', d.pyrefly and not d.basedpyright and not d.ty, e.enabled)
+  d = enabled({ servers = { basedpyright = false } })
+  check('disabled falls through', d.ty and not d.basedpyright, e.enabled)
+  e.setup({ auto_detect = false, servers = { ty = { settings = { ty = { diagnosticMode = 'workspace' } } } } })
+  vim.lsp.enable('ty', false)
+  local c = vim.lsp.config.ty
+  check('settings merged', c.settings.ty.diagnosticMode == 'workspace' and c.settings.ty.inlayHints.variableTypes == true, c.settings)
+  check('private keys removed', c.group == nil and c.rank == nil)
+  local lines = e.show('rust_analyzer')
+  check('settings viewer', table.concat(lines, '\n'):find('clippy'))
+  vim.cmd('close')
+  local bad = {}
+  for name, p in pairs(e.presets) do
+    if type(p.cmd) ~= 'table' or type(p.filetypes) ~= 'table' or not p.root_markers or (p.group and not p.rank) then bad[#bad + 1] = name end
+  end
+  check('presets well formed', #bad == 0 and vim.tbl_count(e.presets) > 80, { bad, vim.tbl_count(e.presets) })
+  vim.env.PATH = path
+end)
+
+test('preselect', function()
+  local c = require('ecomp')
+  c.setup({})
+  local function entry(label, pre)
+    return { word = label, user_data = { nvim = { lsp = { completion_item = { label = label, kind = 6, preselect = pre } } } } }
+  end
+  check('preselected first', c.compare(entry('vb', true), entry('va'), 'v'))
+  check('advertised', vim.lsp.config['*'].capabilities.textDocument.completion.completionItem.preselectSupport == true)
+end)
+
+test('emarks', function()
+  local m = require('emarks')
+  m.setup({})
+  write(tmp .. '/mk/.git/HEAD', 'ref: refs/heads/main\n')
+  write(tmp .. '/mk/a.txt', '1\n2\n3\n') write(tmp .. '/mk/b.txt', 'b\n')
+  vim.cmd.edit(tmp .. '/mk/a.txt') api.nvim_win_set_cursor(0, { 3, 0 }) m.add()
+  vim.cmd.edit(tmp .. '/mk/b.txt') m.add() m.add()
+  check('two marks, no duplicates', #m.list() == 2, m.list())
+  m.jump(1)
+  check('jump restores position', api.nvim_buf_get_name(0):find('a.txt') and api.nvim_win_get_cursor(0)[1] == 3)
+  m.menu()
+  api.nvim_buf_set_lines(0, 0, -1, false, { 'b.txt', 'a.txt' })
+  vim.cmd('write') vim.cmd('close')
+  check('reordered', m.list()[1].path:find('b.txt') and m.list()[2].row == 3, m.list())
+end)
+
+test('etask', function()
+  local t = require('etask')
+  t.setup({})
+  local root = tmp .. '/tk'
+  write(root .. '/Makefile', 'ok:\n\t@echo fine\nbad:\n\t@echo "src.c:3:5: broken here"; exit 2\n')
+  write(root .. '/package.json', '{"scripts":{"lint":"x"}}')
+  write(root .. '/pnpm-lock.yaml', '') write(root .. '/src.c', '1\n2\n3\n')
+  local names = vim.tbl_map(function(x) return x.name end, t.detect(root))
+  check('detects', vim.list_contains(names, 'make ok') and vim.list_contains(names, 'make bad') and vim.list_contains(names, 'pnpm run lint'), names)
+  if vim.fn.executable('make') == 1 then
+    local code
+    t.run({ name = 'make bad', cmd = { 'make', 'bad' }, cwd = root }, function(c) code = c end)
+    vim.wait(5000, function() return code ~= nil end, 20)
+    local item = vim.iter(vim.fn.getqflist()):find(function(i) return i.valid == 1 end)
+    check('errors in quickfix', code ~= 0 and item and item.lnum == 3 and api.nvim_buf_get_name(item.bufnr) == root .. '/src.c', { code, vim.fn.getqflist() })
+    vim.cmd('cclose')
+  end
+end)
+
+test('todo highlight', function()
+  require('eui').setup({})
+  vim.cmd('enew!')
+  vim.w.epack_todo = nil
+  api.nvim_exec_autocmds('WinEnter', {})
+  local groups = vim.tbl_map(function(m) return m.group end, vim.fn.getmatches())
+  check('markers', vim.list_contains(groups, 'EpackTodo') and vim.list_contains(groups, 'EpackFixme'), groups)
+end)
+
 print(('\n%d passed, %d failed'):format(passes, #fails))
 for _, f in ipairs(fails) do print('FAIL ' .. f) end
 vim.cmd(#fails == 0 and 'qa!' or 'cq')

@@ -7,7 +7,7 @@ local defaults = {
   bufferline = { enabled = true, numbers = true, diagnostics = true, close_icon = '×' },
   statusline = {
     enabled = true,
-    style = 'round', -- 'round' | 'slant' | 'block' | 'plain'
+    style = 'block', -- 'round' | 'slant' | 'block' | 'plain'
     global = true,
     left = { 'mode', 'git', 'file', 'diagnostics', 'context' },
     right = { 'recording', 'search', 'selection', 'progress', 'lsp', 'filetype', 'position' },
@@ -20,6 +20,7 @@ local defaults = {
   select = true,
   notify = true,
   notify_timeout = 3500,
+  todo = true, -- highlight TODO: FIXME: HACK: NOTE: BUG: XXX:
   indent_guides = true,
   yank_highlight = true,
   restore_cursor = true,
@@ -813,6 +814,20 @@ function M.setup(opts)
         })
       end
     })
+  end
+  if cfg.todo then
+    U.links({ EpackTodo = 'Todo', EpackFixme = 'ErrorMsg', EpackNote = 'DiagnosticInfo' })
+    local marks = { EpackTodo = 'TODO\\|XXX\\|HACK', EpackFixme = 'FIXME\\|BUG', EpackNote = 'NOTE' }
+    local function todo()
+      if vim.w.epack_todo or vim.bo.buftype ~= '' then return end
+      vim.w.epack_todo = true
+      for name, words in pairs(marks) do
+        -- the colon or bracket keeps ordinary words untouched
+        vim.fn.matchadd(name, '\\C\\<\\%(' .. words .. '\\)\\ze[:(]', 20)
+      end
+    end
+    api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter' }, { group = group, callback = todo })
+    todo()
   end
   if cfg.keys then keymaps() end
   api.nvim_create_user_command('Eui', function(a)

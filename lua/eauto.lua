@@ -15,7 +15,7 @@ local defaults = {
   active_cursorline = true,                                    -- cursor line in the focused window only
   relative_number_toggle = true,                               -- absolute numbers while inserting
   chmod_shebang = true,                                        -- make new scripts executable
-  large_file = 1024 * 1024,                                    -- bytes; above this, heavy features are off (false to disable)
+  large_file = 2 * 1024 * 1024,                                -- bytes; above this, heavy features are off (false to disable)
   trim_whitespace = false,
   autosave = false,                                            -- save when focus or the buffer is left
 }

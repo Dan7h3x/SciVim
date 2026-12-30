@@ -168,15 +168,19 @@ function M.nav(step)
   local starts = vim.tbl_map(function(h) return math.max(h[3], 1) end, f.hunks)
   local target = step > 0 and starts[1] or starts[#starts]
   if step > 0 then
-    for _, s in ipairs(starts) do if s > row then
+    for _, s in ipairs(starts) do
+      if s > row then
         target = s
         break
-      end end
+      end
+    end
   else
-    for i = #starts, 1, -1 do if starts[i] < row then
+    for i = #starts, 1, -1 do
+      if starts[i] < row then
         target = starts[i]
         break
-      end end
+      end
+    end
   end
   api.nvim_win_set_cursor(0, { math.min(target, api.nvim_buf_line_count(buf)), 0 })
 end

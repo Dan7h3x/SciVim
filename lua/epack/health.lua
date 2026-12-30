@@ -19,6 +19,7 @@ function M.check()
   local backend = require('epack.image').backend()
   if backend then h.ok('image previews: ' .. backend) else h.info('image previews: needs a kitty-compatible terminal or ueberzugpp') end
   tool({ 'cc', 'gcc', 'clang' }, 'Esitter parser builds')
+  tool({ 'tree-sitter' }, 'Esitter grammars without a parser.c (latex, swift, perl, sql)')
   h.start('epack: debuggers')
   h.ok('Neovim Lua (nlua): built in')
   tool({ 'sbcl' }, 'Common Lisp')
