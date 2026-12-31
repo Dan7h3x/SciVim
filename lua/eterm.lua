@@ -4,31 +4,23 @@ local api = vim.api
 local M = {}
 
 local defaults = {
-  shell = nil,      -- nil = 'shell' option
-  layout = 'float', -- 'float' | 'bottom' | 'right'
+  shell = nil,            -- nil = 'shell' option
+  layout = 'float',       -- 'float' | 'bottom' | 'right'
   float = { width = 0.8, height = 0.75 },
   bottom = { height = 15 },
   right = { width = 70 },
   close_on_exit = true,
   keys = {
-    toggle = '<M-\\>',
-    new = '<leader>tn',
-    select = '<leader>tt',
-    close = '<leader>tx',
-    float = '<leader>tf',
-    bottom = '<leader>tb',
-    right = '<leader>tr',
-    send = '<leader>ts',
+    toggle = '<C-\\>', new = '<leader>tn', select = '<leader>tt', close = '<leader>tx',
+    float = '<leader>tf', bottom = '<leader>tb', right = '<leader>tr', send = '<leader>ts',
   },
 }
 
 local cfg
 local S = { terms = {}, current = nil, win = nil, prev = nil, seq = 0, maximized = false }
 
-local function win_ok()
-  return S.win ~= nil and api.nvim_win_is_valid(S.win)
-      and api.nvim_win_get_tabpage(S.win) == api.nvim_get_current_tabpage()
-end
+local function win_ok() return S.win ~= nil and api.nvim_win_is_valid(S.win)
+  and api.nvim_win_get_tabpage(S.win) == api.nvim_get_current_tabpage() end
 
 local function index_of(t)
   for i, v in ipairs(S.terms) do if v == t then return i end end
@@ -47,10 +39,7 @@ local function float_config()
   local width = math.max(20, math.min(math.floor(vim.o.columns * w), vim.o.columns - 2))
   local height = math.max(5, math.min(math.floor(vim.o.lines * h), vim.o.lines - vim.o.cmdheight - 3))
   return {
-    relative = 'editor',
-    border = U.border,
-    width = width,
-    height = height,
+    relative = 'editor', border = U.border, width = width, height = height,
     row = math.max(0, math.floor((vim.o.lines - height - 2) / 2)),
     col = math.max(0, math.floor((vim.o.columns - width - 2) / 2)),
   }
@@ -67,10 +56,7 @@ local function winbar()
 end
 
 local function close_win()
-  if not (S.win and api.nvim_win_is_valid(S.win)) then
-    S.win = nil
-    return
-  end
+  if not (S.win and api.nvim_win_is_valid(S.win)) then S.win = nil return end
   if not pcall(api.nvim_win_close, S.win, true) then
     api.nvim_win_call(S.win, function() vim.cmd('enew') end)
   end
@@ -244,10 +230,7 @@ end
 function M.rename(name)
   if not S.current then return end
   local function apply(n)
-    if n and n ~= '' then
-      S.current.name = n
-      winbar()
-    end
+    if n and n ~= '' then S.current.name = n winbar() end
   end
   if name and name ~= '' then return apply(name) end
   vim.ui.input({ prompt = 'Terminal name: ', default = S.current.name }, apply)
@@ -279,10 +262,7 @@ function M.resize(delta, dim)
 end
 
 local function reopen()
-  if win_ok() then
-    close_win()
-    M.show()
-  end
+  if win_ok() then close_win() M.show() end
 end
 
 function M.maximize()
@@ -308,10 +288,7 @@ function M.send(lines)
   if not S.current then
     local back = api.nvim_get_current_win()
     M.new()
-    if api.nvim_win_is_valid(back) then
-      api.nvim_set_current_win(back)
-      vim.cmd.stopinsert()
-    end
+    if api.nvim_win_is_valid(back) then api.nvim_set_current_win(back) vim.cmd.stopinsert() end
   end
   if not (S.current and S.current.job) then return end
   if type(lines) == 'string' then lines = { lines } end
@@ -338,37 +315,22 @@ function M.setup(opts)
 
   api.nvim_create_user_command('Eterm', function(a)
     local sub = a.fargs[1]
-    if not sub then
-      M.toggle()
-    elseif sub == 'float' or sub == 'bottom' or sub == 'right' then
-      M.set_layout(sub)
-    elseif sub == 'new' then
-      M.new()
-    elseif sub == 'close' then
-      M.close()
-    elseif sub == 'closeall' then
-      M.close_all()
-    elseif sub == 'select' then
-      M.select()
-    elseif sub == 'rename' then
-      M.rename(table.concat(a.fargs, ' ', 2))
-    else
-      M.new({ cmd = a.args })
-    end
-  end, {
-    nargs = '*',
-    complete = function()
-      return { 'float', 'bottom', 'right', 'new', 'close', 'closeall', 'select', 'rename' }
-    end
-  })
+    if not sub then M.toggle()
+    elseif sub == 'float' or sub == 'bottom' or sub == 'right' then M.set_layout(sub)
+    elseif sub == 'new' then M.new()
+    elseif sub == 'close' then M.close()
+    elseif sub == 'closeall' then M.close_all()
+    elseif sub == 'select' then M.select()
+    elseif sub == 'rename' then M.rename(table.concat(a.fargs, ' ', 2))
+    else M.new({ cmd = a.args }) end
+  end, { nargs = '*', complete = function()
+    return { 'float', 'bottom', 'right', 'new', 'close', 'closeall', 'select', 'rename' }
+  end })
 
   local group = api.nvim_create_augroup('eterm', { clear = true })
-  api.nvim_create_autocmd('VimResized', {
-    group = group,
-    callback = function()
-      if win_ok() and cfg.layout == 'float' then api.nvim_win_set_config(S.win, float_config()) end
-    end
-  })
+  api.nvim_create_autocmd('VimResized', { group = group, callback = function()
+    if win_ok() and cfg.layout == 'float' then api.nvim_win_set_config(S.win, float_config()) end
+  end })
 end
 
 M._state = S

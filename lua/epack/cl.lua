@@ -21,13 +21,9 @@ function M.parse(text)
         local level, i = 1, pos + 2
         while i <= len and level > 0 do
           local two = text:sub(i, i + 1)
-          if two == '|#' then
-            level, i = level - 1, i + 2
-          elseif two == '#|' then
-            level, i = level + 1, i + 2
-          else
-            i = i + 1
-          end
+          if two == '|#' then level, i = level - 1, i + 2
+          elseif two == '#|' then level, i = level + 1, i + 2
+          else i = i + 1 end
         end
         advance(i)
       else
@@ -39,13 +35,9 @@ function M.parse(text)
     local i = from
     while i <= len do
       local c = text:sub(i, i)
-      if c == '\\' then
-        i = i + 2
-      elseif c == quote then
-        return i
-      else
-        i = i + 1
-      end
+      if c == '\\' then i = i + 2
+      elseif c == quote then return i
+      else i = i + 1 end
     end
     error('unterminated ' .. quote)
   end
@@ -70,10 +62,7 @@ function M.parse(text)
       if node then node.s, node.quoted = start, true end
       return node
     end
-    if two == '#(' then
-      advance(pos + 1)
-      c = '('
-    end
+    if two == '#(' then advance(pos + 1) c = '(' end
     if c == '(' then
       local node = { s = start, line = at_line, kind = 'list', kids = {}, quoted = two == '#(' }
       advance(pos + 1)
@@ -109,17 +98,8 @@ function M.parse(text)
 end
 
 -- instrumentation -----------------------------------------------------------
-local definitions = {
-  defpackage = true,
-  ['in-package'] = true,
-  defstruct = true,
-  defclass = true,
-  declaim = true,
-  require = true,
-  defgeneric = true,
-  ['define-condition'] = true,
-  deftype = true
-}
+local definitions = { defpackage = true, ['in-package'] = true, defstruct = true, defclass = true,
+  declaim = true, require = true, defgeneric = true, ['define-condition'] = true, deftype = true }
 
 function M.instrument(text)
   local forms = M.parse(text)
@@ -165,12 +145,9 @@ function M.instrument(text)
     if (h == 'defun' or h == 'defmethod') and k[2] and k[2].kind == 'atom' then
       defs[text:sub(k[2].s, k[2].e):lower()] = n.line
     end
-    if h == 'defun' or h == 'defmacro' then
-      body(n, 4)
-    elseif h == 'defmethod' then
-      body(n, lambda_list_at(n) + 1)
-    elseif h == 'lambda' then
-      body(n, 3)
+    if h == 'defun' or h == 'defmacro' then body(n, 4)
+    elseif h == 'defmethod' then body(n, lambda_list_at(n) + 1)
+    elseif h == 'lambda' then body(n, 3)
     elseif h == 'let' or h == 'let*' then
       for _, b in ipairs(k[2] and k[2].kids or {}) do
         if b.kind == 'list' and b.kids[2] then visit(b.kids[2]) end
@@ -181,18 +158,15 @@ function M.instrument(text)
         if f.kind == 'list' then body(f, 3) end
       end
       body(n, 3)
-    elseif h == 'progn' or h == 'locally' or h == 'unwind-protect' then
-      body(n, 2)
-    elseif h == 'eval-when' or h == 'block' or h == 'catch' then
-      body(n, 3)
+    elseif h == 'progn' or h == 'locally' or h == 'unwind-protect' then body(n, 2)
+    elseif h == 'eval-when' or h == 'block' or h == 'catch' then body(n, 3)
     elseif h == 'when' or h == 'unless' or h == 'dolist' or h == 'dotimes' then
       if k[2] then visit(k[2]) end
       body(n, 3)
     elseif h == 'if' then
       if k[2] then visit(k[2]) end
       body(n, 3)
-    elseif h == 'cond' then
-      clauses(n, 2, true)
+    elseif h == 'cond' then clauses(n, 2, true)
     elseif h:match('^[ce]?case$') or h:match('^[ce]?typecase$') then
       if k[2] then visit(k[2]) end
       clauses(n, 3, false)
@@ -201,18 +175,13 @@ function M.instrument(text)
       for i = 3, #k do
         if k[i].kind == 'list' then body(k[i], 3) end
       end
-    elseif h == 'do' or h == 'do*' then
-      body(n, 4)
+    elseif h == 'do' or h == 'do*' then body(n, 4)
     elseif h == 'multiple-value-bind' or h == 'destructuring-bind' then
       if k[3] then visit(k[3]) end
       body(n, 4)
-    elseif h:match('^with%-') or h == 'handler-bind' or h == 'restart-bind' then
-      body(n, 3)
-    elseif h == 'quote' or h == 'loop' or definitions[h] then
-      return
-    else
-      each(n, 2)
-    end
+    elseif h:match('^with%-') or h == 'handler-bind' or h == 'restart-bind' then body(n, 3)
+    elseif h == 'quote' or h == 'loop' or definitions[h] then return
+    else each(n, 2) end
   end
   for _, n in ipairs(forms) do
     local h = head(n)
@@ -244,10 +213,7 @@ function M.backend(args, breakpoints, on_event)
 
   local stops, sorted = {}, {}
   for _, l in ipairs(points) do
-    if not stops[l] then
-      stops[l] = true
-      sorted[#sorted + 1] = l
-    end
+    if not stops[l] then stops[l] = true sorted[#sorted + 1] = l end
   end
   table.sort(sorted)
   local function mapped(all)
@@ -310,8 +276,7 @@ function M.backend(args, breakpoints, on_event)
 
   local proc = vim.system({ args.sbcl or 'sbcl', '--noinform', '--disable-debugger', '--no-sysinit', '--no-userinit',
     '--load', runtime, '--eval', call }, {
-    cwd = args.cwd,
-    stdin = true,
+    cwd = args.cwd, stdin = true,
     stdout = function(_, data) if data then vim.schedule(function() feed(data) end) end end,
     stderr = function(_, data) if data then on_event({ type = 'output', text = data, category = 'stderr' }) end end,
   }, function(res)
@@ -325,16 +290,11 @@ function M.backend(args, breakpoints, on_event)
   local function write(s) pcall(proc.write, proc, s .. '\n') end
   return {
     send = function(c)
-      if names[c.cmd] then
-        write('(' .. names[c.cmd] .. ')')
-      elseif c.cmd == 'breakpoints' then
-        write('(:breakpoints ' .. table.concat((mapped(c.breakpoints)), ' ') .. ')')
-      elseif c.cmd == 'eval' then
-        write(('(:eval %d %s %d)'):format(c.id, quote((c.expr:gsub('\n', ' '))), c.frame))
-      elseif c.cmd == 'children' then
-        write(('(:children %d %d)'):format(c.id, c.ref))
-      elseif c.cmd == 'set' then
-        on_event({ type = 'result', id = c.id, error = 'Lisp locals cannot be changed' })
+      if names[c.cmd] then write('(' .. names[c.cmd] .. ')')
+      elseif c.cmd == 'breakpoints' then write('(:breakpoints ' .. table.concat((mapped(c.breakpoints)), ' ') .. ')')
+      elseif c.cmd == 'eval' then write(('(:eval %d %s %d)'):format(c.id, quote((c.expr:gsub('\n', ' '))), c.frame))
+      elseif c.cmd == 'children' then write(('(:children %d %d)'):format(c.id, c.ref))
+      elseif c.cmd == 'set' then on_event({ type = 'result', id = c.id, error = 'Lisp locals cannot be changed' })
       end
     end,
     close = function()

@@ -60,4 +60,4 @@ end, { force = true })
 
 vim.keymap.set({ "n", "i" }, "<F8>", "<Cmd>OpenPDF<CR>", { silent = true })
 
-require("epack").setup()
+require("epack").setup({})

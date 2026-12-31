@@ -4,12 +4,12 @@ local api, uv, fs = vim.api, vim.uv, vim.fs
 local M = {}
 
 local defaults = {
-  auto = true, -- show the menu while typing
+  auto = true,          -- show the menu while typing
   min_chars = 2,
   delay = 80,
   icons = true,
   max_width = 40,
-  buffer_words = true,  -- true = also offer buffer words when a language server is attached
+  buffer_words = false, -- true = also offer buffer words when a language server is attached
   signature = true,     -- signature help after ( and ,
   documentation = true, -- the documentation window beside the menu
   cmdline = true,       -- completion while typing : / ?
@@ -18,17 +18,12 @@ local defaults = {
   disabled_filetypes = {},
   -- higher scores rank first; every part is added together
   score_offset = {
-    lsp = 100,
-    snippets = 40,
-    path = 30,
-    buffer = 10,                          -- per source
-    kinds = { Text = -10, Keyword = -5 }, -- per LSP kind name
-    exact = 200,
-    prefix = 100,
-    recent = 15,    -- typed word matches, accepted lately
-    preselect = 60, -- the server's suggestion
+    lsp = 40, snippets = 20, path = 30, buffer = -40,   -- per source
+    kinds = { Text = -10, Keyword = -5 },              -- per LSP kind name
+    exact = 200, prefix = 100, recent = 15,            -- typed word matches, accepted lately
+    preselect = 60,                                    -- the server's suggestion
   },
-  score = nil,      -- function(item, ctx) return extra_points end  (ctx: typed, source, kind)
+  score = nil,          -- function(item, ctx) return extra_points end  (ctx: typed, source, kind)
   sources = { lsp = true, snippets = true, path = true, buffer = true },
   max_items = { snippets = 50, buffer = 40 },
   min_keyword = { snippets = 1, buffer = 3 },
@@ -36,52 +31,17 @@ local defaults = {
 local cfg
 
 local kind_icons = {
-  Text = '\u{ea93}',
-  Method = '\u{ea8c}',
-  Function = '\u{ea8c}',
-  Constructor = '\u{ea8c}',
-  Field = '\u{eb5f}',
-  Variable = '\u{ea88}',
-  Class = '\u{eb5b}',
-  Interface = '\u{eb61}',
-  Module = '\u{ea8b}',
-  Property = '\u{eb65}',
-  Unit = '\u{ea96}',
-  Value = '\u{ea95}',
-  Enum = '\u{ea95}',
-  Keyword = '\u{eb62}',
-  Snippet = '\u{eb66}',
-  Color = '\u{eb5c}',
-  File = '\u{ea7b}',
-  Reference = '\u{ea94}',
-  Folder = '\u{ea83}',
-  EnumMember = '\u{eb5e}',
-  Constant = '\u{eb5d}',
-  Struct = '\u{ea91}',
-  Event = '\u{ea86}',
-  Operator = '\u{eb64}',
-  TypeParameter = '\u{ea92}',
+  Text = '\u{ea93}', Method = '\u{ea8c}', Function = '\u{ea8c}', Constructor = '\u{ea8c}', Field = '\u{eb5f}',
+  Variable = '\u{ea88}', Class = '\u{eb5b}', Interface = '\u{eb61}', Module = '\u{ea8b}', Property = '\u{eb65}',
+  Unit = '\u{ea96}', Value = '\u{ea95}', Enum = '\u{ea95}', Keyword = '\u{eb62}', Snippet = '\u{eb66}',
+  Color = '\u{eb5c}', File = '\u{ea7b}', Reference = '\u{ea94}', Folder = '\u{ea83}', EnumMember = '\u{eb5e}',
+  Constant = '\u{eb5d}', Struct = '\u{ea91}', Event = '\u{ea86}', Operator = '\u{eb64}', TypeParameter = '\u{ea92}',
 }
 local kind_links = {
-  Method = 'Function',
-  Function = 'Function',
-  Constructor = 'Function',
-  Field = 'Identifier',
-  Variable = 'Identifier',
-  Property = 'Identifier',
-  Class = 'Type',
-  Interface = 'Type',
-  Struct = 'Type',
-  Enum = 'Type',
-  EnumMember = 'Constant',
-  Constant = 'Constant',
-  Module = 'Include',
-  Keyword = 'Keyword',
-  Snippet = 'Special',
-  File = 'Directory',
-  Folder = 'Directory',
-  Text = 'Comment',
-  Value = 'Number',
+  Method = 'Function', Function = 'Function', Constructor = 'Function', Field = 'Identifier',
+  Variable = 'Identifier', Property = 'Identifier', Class = 'Type', Interface = 'Type', Struct = 'Type',
+  Enum = 'Type', EnumMember = 'Constant', Constant = 'Constant', Module = 'Include', Keyword = 'Keyword',
+  Snippet = 'Special', File = 'Directory', Folder = 'Directory', Text = 'Comment', Value = 'Number',
 }
 
 local K = vim.lsp.protocol.CompletionItemKind
@@ -93,8 +53,7 @@ local function lsp_item(entry) return vim.tbl_get(entry, 'user_data', 'nvim', 'l
 
 local function source_of(item)
   local tag = item.labelDetails and item.labelDetails.description
-  return tag and tag:find('^%[snip%]') and 'snippets' or tag == '[buf]' and 'buffer' or tag == '[path]' and 'path' or
-      'lsp'
+  return tag and tag:find('^%[snip%]') and 'snippets' or tag == '[buf]' and 'buffer' or tag == '[path]' and 'path' or 'lsp'
 end
 
 --- Total score of a completion entry for the word typed so far.
@@ -154,21 +113,8 @@ local function draw_ghost(buf)
     { virt_text = { { (word:sub(#typed + 1):match('^[^\n]*')), 'EcompGhost' } }, virt_text_pos = 'inline' })
 end
 
-local no_brackets = {
-  lisp = true,
-  scheme = true,
-  racket = true,
-  clojure = true,
-  fennel = true,
-  janet = true,
-  haskell = true,
-  sh = true,
-  bash = true,
-  markdown = true,
-  text = true,
-  html = true,
-  css = true
-}
+local no_brackets = { lisp = true, scheme = true, racket = true, clojure = true, fennel = true, janet = true,
+  haskell = true, sh = true, bash = true, markdown = true, text = true, html = true, css = true }
 
 function M.add_brackets(item)
   if not cfg.auto_brackets or no_brackets[vim.bo.filetype] or item.insertTextFormat == 2 then return end
@@ -189,23 +135,16 @@ local function path_items(before)
   local dir = token:match('^(.*/)')
   local base = vim.fn.expand('%:p:h')
   local full = dir
-  if dir:sub(1, 1) == '~' then
-    full = uv.os_homedir() .. dir:sub(2)
-  elseif dir:sub(1, 1) ~= '/' then
-    full = fs.joinpath(base ~= '' and base or U.cwd(), dir)
-  end
+  if dir:sub(1, 1) == '~' then full = uv.os_homedir() .. dir:sub(2)
+  elseif dir:sub(1, 1) ~= '/' then full = fs.joinpath(base ~= '' and base or U.cwd(), dir) end
   local handle = uv.fs_scandir(full)
   if not handle then return end
   local items = {}
   while #items < 300 do
     local name, type = uv.fs_scandir_next(handle)
     if not name then break end
-    items[#items + 1] = {
-      label = name,
-      kind = type == 'directory' and K.Folder or K.File,
-      sortText = '0' .. name,
-      labelDetails = { description = '[path]' }
-    }
+    items[#items + 1] = { label = name, kind = type == 'directory' and K.Folder or K.File,
+      sortText = '0' .. name, labelDetails = { description = '[path]' } }
   end
   return items
 end
@@ -257,18 +196,12 @@ local function items_for(params)
     if added >= (cfg.max_items.snippets or 50) then break end
     -- fuzzy matching needs the first letter anyway, so skip the rest early
     if trigger:lower():find(first, 1, true) then
-      added = added + 1
-      local body = api.nvim_buf_call(buf, function() return esnip.resolve(s.body) end)
-      items[#items + 1] = {
-        label = trigger,
-        kind = K.Snippet,
-        insertText = body,
-        insertTextFormat = 2,
-        sortText = '1' .. trigger,
-        labelDetails = { description = '[snip] ' .. s.desc },
-        documentation = { kind = 'markdown', value = '```' .. ft .. '\n' .. body .. '\n```' }
-      }
-      seen[trigger] = true
+    added = added + 1
+    local body = api.nvim_buf_call(buf, function() return esnip.resolve(s.body) end)
+    items[#items + 1] = { label = trigger, kind = K.Snippet, insertText = body, insertTextFormat = 2,
+      sortText = '1' .. trigger, labelDetails = { description = '[snip] ' .. s.desc },
+      documentation = { kind = 'markdown', value = '```' .. ft .. '\n' .. body .. '\n```' } }
+    seen[trigger] = true
     end
   end
   local has_server = #vim.tbl_filter(function(c) return c.name ~= 'ecomp' end,
@@ -297,10 +230,7 @@ local function server(dispatchers)
       return true, id
     end,
     notify = function(method)
-      if method == 'exit' then
-        closing = true
-        dispatchers.on_exit(0, 0)
-      end
+      if method == 'exit' then closing = true dispatchers.on_exit(0, 0) end
       return true
     end,
     is_closing = function() return closing end,
@@ -403,8 +333,7 @@ function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   vim.g.epack_ecomp = true
   -- preselected items are ranked first above, so tell servers we honour the flag
-  vim.lsp.config('*',
-    { capabilities = { textDocument = { completion = { completionItem = { preselectSupport = true } } } } })
+  vim.lsp.config('*', { capabilities = { textDocument = { completion = { completionItem = { preselectSupport = true } } } } })
   -- older options are still honoured and handed to Esnip
   for ft, list in pairs(cfg.snippets or {}) do require('esnip').add(ft, list) end
   local links = {}
@@ -422,81 +351,62 @@ function M.setup(opts)
   end, { nargs = '?', complete = function() return { 'toggle', 'status' } end })
 
   local group = api.nvim_create_augroup('ecomp', { clear = true })
-  api.nvim_create_autocmd('LspAttach', {
-    group = group,
-    callback = function(ev)
-      local client = vim.lsp.get_client_by_id(ev.data.client_id)
-      if client then enable_client(client, ev.buf) end
-    end
-  })
-  api.nvim_create_autocmd({ 'BufEnter', 'InsertEnter' }, {
-    group = group,
-    callback = function(ev) start_source(ev.buf) end
-  })
+  api.nvim_create_autocmd('LspAttach', { group = group, callback = function(ev)
+    local client = vim.lsp.get_client_by_id(ev.data.client_id)
+    if client then enable_client(client, ev.buf) end
+  end })
+  api.nvim_create_autocmd({ 'BufEnter', 'InsertEnter' }, { group = group,
+    callback = function(ev) start_source(ev.buf) end })
 
-  api.nvim_create_autocmd('CompleteDone', {
-    group = group,
-    callback = function(ev)
-      local accepted, reason = M.accepting, vim.v.event.reason
-      M.accepting = false
-      clear_ghost(ev.buf)
-      local item = vim.tbl_get(vim.v.completed_item or {}, 'user_data', 'nvim', 'lsp', 'completion_item')
-      if reason ~= 'accept' or not item then return end
-      clock = clock + 1
-      used[item.label] = clock
-      -- only for explicit accepts, so typing "(" yourself never doubles it
-      if accepted then
-        vim.schedule(function()
-          if api.nvim_get_current_buf() == ev.buf and api.nvim_get_mode().mode:match('^i') then M.add_brackets(item) end
-        end)
-      end
+  api.nvim_create_autocmd('CompleteDone', { group = group, callback = function(ev)
+    local accepted, reason = M.accepting, vim.v.event.reason
+    M.accepting = false
+    clear_ghost(ev.buf)
+    local item = vim.tbl_get(vim.v.completed_item or {}, 'user_data', 'nvim', 'lsp', 'completion_item')
+    if reason ~= 'accept' or not item then return end
+    clock = clock + 1
+    used[item.label] = clock
+    -- only for explicit accepts, so typing "(" yourself never doubles it
+    if accepted then
+      vim.schedule(function()
+        if api.nvim_get_current_buf() == ev.buf and api.nvim_get_mode().mode:match('^i') then M.add_brackets(item) end
+      end)
     end
-  })
+  end })
   if cfg.ghost_text then
-    api.nvim_create_autocmd({ 'CompleteChanged', 'TextChangedP' }, {
-      group = group,
-      callback = function(ev)
-        vim.schedule(function() draw_ghost(ev.buf) end)
-      end
-    })
+    api.nvim_create_autocmd({ 'CompleteChanged', 'TextChangedP' }, { group = group, callback = function(ev)
+      vim.schedule(function() draw_ghost(ev.buf) end)
+    end })
     api.nvim_create_autocmd('InsertLeave', { group = group, callback = function(ev) clear_ghost(ev.buf) end })
   end
 
   local timer = assert(uv.new_timer())
-  api.nvim_create_autocmd('InsertCharPre', {
-    group = group,
-    callback = function(ev)
-      local char, buf = vim.v.char, ev.buf
-      if vim.bo[buf].buftype ~= '' then return end
-      if cfg.signature and (char == '(' or char == ',')
-          and #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/signatureHelp' }) > 0 then
-        vim.schedule(function()
-          if vim.fn.pumvisible() == 1 then return end
-          vim.lsp.buf.signature_help({ focus = false, focusable = false, silent = true })
-        end)
-      end
-      if not cfg.auto or vim.fn.pumvisible() == 1 or not char:match('[%w_/]') then return end
-      timer:stop()
-      timer:start(cfg.delay, 0, vim.schedule_wrap(function()
-        if not api.nvim_get_mode().mode:match('^i') or api.nvim_get_current_buf() ~= buf
-            or vim.fn.pumvisible() == 1 or vim.fn.reg_executing() ~= '' then
-          return
-        end
-        local before = api.nvim_get_current_line():sub(1, api.nvim_win_get_cursor(0)[2])
-        if #before:match('[%w_]*$') >= cfg.min_chars or before:match('/$') then vim.lsp.completion.get() end
-      end))
+  api.nvim_create_autocmd('InsertCharPre', { group = group, callback = function(ev)
+    local char, buf = vim.v.char, ev.buf
+    if vim.bo[buf].buftype ~= '' then return end
+    if cfg.signature and (char == '(' or char == ',')
+      and #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/signatureHelp' }) > 0 then
+      vim.schedule(function()
+        if vim.fn.pumvisible() == 1 then return end
+        vim.lsp.buf.signature_help({ focus = false, focusable = false, silent = true })
+      end)
     end
-  })
+    if not cfg.auto or vim.fn.pumvisible() == 1 or not char:match('[%w_/]') then return end
+    timer:stop()
+    timer:start(cfg.delay, 0, vim.schedule_wrap(function()
+      if not api.nvim_get_mode().mode:match('^i') or api.nvim_get_current_buf() ~= buf
+        or vim.fn.pumvisible() == 1 or vim.fn.reg_executing() ~= '' then return end
+      local before = api.nvim_get_current_line():sub(1, api.nvim_win_get_cursor(0)[2])
+      if #before:match('[%w_]*$') >= cfg.min_chars or before:match('/$') then vim.lsp.completion.get() end
+    end))
+  end })
   api.nvim_create_autocmd('InsertLeave', { group = group, callback = function() timer:stop() end })
 
   if cfg.cmdline then
     vim.opt.wildmode = 'noselect:lastused,full'
     vim.opt.wildoptions = 'pum,fuzzy'
-    api.nvim_create_autocmd('CmdlineChanged', {
-      group = group,
-      pattern = { ':', '/', '\\?' },
-      callback = function() vim.fn.wildtrigger() end
-    })
+    api.nvim_create_autocmd('CmdlineChanged', { group = group, pattern = { ':', '/', '\\?' },
+      callback = function() vim.fn.wildtrigger() end })
   end
   for _, c in ipairs(vim.lsp.get_clients()) do
     for buf in pairs(c.attached_buffers) do enable_client(c, buf) end

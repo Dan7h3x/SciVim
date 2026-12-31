@@ -3,27 +3,27 @@ local api, uv, fs = vim.api, vim.uv, vim.fs
 local M = {}
 
 local defaults = {
-  yank_highlight = true,                                       -- flash the yanked text
-  restore_cursor = true,                                       -- reopen files where you left them
-  resize_splits = true,                                        -- keep splits even when the terminal is resized
-  checktime = true,                                            -- reload files changed outside Neovim
-  mkdir_on_save = true,                                        -- create missing parent folders
+  yank_highlight = true,      -- flash the yanked text
+  restore_cursor = true,      -- reopen files where you left them
+  resize_splits = true,       -- keep splits even when the terminal is resized
+  checktime = true,           -- reload files changed outside Neovim
+  mkdir_on_save = true,       -- create missing parent folders
   close_with_q = { 'help', 'man', 'checkhealth', 'startuptime', 'query', 'notify', 'lspinfo' },
-  terminal = true,                                             -- no line numbers or sign column in terminals
+  terminal = true,            -- no line numbers or sign column in terminals
   prose = { 'markdown', 'text', 'gitcommit', 'tex', 'typst' }, -- wrap and spell check
-  no_comment_continuation = true,                              -- `o` does not repeat the comment leader
-  active_cursorline = true,                                    -- cursor line in the focused window only
-  relative_number_toggle = true,                               -- absolute numbers while inserting
-  chmod_shebang = true,                                        -- make new scripts executable
-  large_file = 2 * 1024 * 1024,                                -- bytes; above this, heavy features are off (false to disable)
+  no_comment_continuation = true, -- `o` does not repeat the comment leader
+  active_cursorline = true,   -- cursor line in the focused window only
+  relative_number_toggle = true, -- absolute numbers while inserting
+  chmod_shebang = true,       -- make new scripts executable
+  large_file = 1024 * 1024,   -- bytes; above this, heavy features are off (false to disable)
   trim_whitespace = false,
-  autosave = false,                                            -- save when focus or the buffer is left
+  autosave = false,           -- save when focus or the buffer is left
 }
 local cfg
 
 local function is_file(buf)
   return api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= ''
-      and not api.nvim_buf_get_name(buf):match('^%a[%w+.-]*://')
+    and not api.nvim_buf_get_name(buf):match('^%a[%w+.-]*://')
 end
 
 function M.setup(opts)
@@ -41,18 +41,14 @@ function M.setup(opts)
 
   if cfg.restore_cursor then
     on('BufReadPost', function(ev)
-      api.nvim_create_autocmd('BufWinEnter', {
-        once = true,
-        buffer = ev.buf,
-        callback = function()
-          local ft = vim.bo[ev.buf].filetype
-          if ft == 'gitcommit' or ft == 'gitrebase' then return end
-          local mark = api.nvim_buf_get_mark(ev.buf, '"')
-          if mark[1] > 1 and mark[1] <= api.nvim_buf_line_count(ev.buf) and api.nvim_win_get_cursor(0)[1] == 1 then
-            pcall(api.nvim_win_set_cursor, 0, mark)
-          end
+      api.nvim_create_autocmd('BufWinEnter', { once = true, buffer = ev.buf, callback = function()
+        local ft = vim.bo[ev.buf].filetype
+        if ft == 'gitcommit' or ft == 'gitrebase' then return end
+        local mark = api.nvim_buf_get_mark(ev.buf, '"')
+        if mark[1] > 1 and mark[1] <= api.nvim_buf_line_count(ev.buf) and api.nvim_win_get_cursor(0)[1] == 1 then
+          pcall(api.nvim_win_set_cursor, 0, mark)
         end
-      })
+      end })
     end)
   end
 

@@ -19,7 +19,7 @@ M.defaults = {
   fillchars = 'eob: ,fold: ,diff:╱',
   showmatch = false,
   showmode = false,
-  title = false,
+  title = true,
   -- editing
   expandtab = true,
   shiftwidth = 2,

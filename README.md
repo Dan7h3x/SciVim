@@ -329,6 +329,29 @@ Tasks come from the project's own files, so only run them in projects you trust.
 
 `TODO:`, `FIXME:`, `HACK:` and `NOTE:` are highlighted (`eui = { todo = false }` to turn off).
 
+## `:Epack`
+One entry point. `:Epack` lists every module (Enter opens it). `:Epack status | keys | config | health | help`.
+`setup()` warns about misspelled options. `:help epack` is this document.
+
+## Spelling
+`z=` opens suggestions for the word under the cursor in the picker, with a before/after preview, plus "add to
+dictionary" and "mark as wrong". `1z=` still takes the first suggestion.
+
+## Registers
+After `<C-r>` (insert mode, command line, picker) or `"` (normal, visual), a popup shows what each register holds.
+Typing straight through never shows it. In the skim picker, matching mode moved from `<C-r>` to `<M-r>`.
+`ekeys = { registers = false }` turns it off. The clipboard registers are listed without their contents;
+`ekeys = { clipboard_preview = true }` reads them too.
+
+## ui2 (experimental in Neovim 0.12)
+`setup({ ui2 = true })` uses Neovim's new message and command-line UI: no permanent command line, messages in a
+bordered corner window, errors with tracebacks in the pager (`q` closes, `g<` reopens). Eui's own notification
+popup is then switched off so there is one message system.
+
+```lua
+ui2 = { cmdheight = 1, target = 'cmd', timeout = 5000, targets = { emsg = 'pager' } }
+```
+
 ## Performance
 `setup` turns on `vim.loader` (cached bytecode); use `loader = false` to leave it off. Git signs, explorer git marks and
 the smart picker's git ranking are read in the background, so they can appear a moment after the window does.

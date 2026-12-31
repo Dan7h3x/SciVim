@@ -7,23 +7,12 @@ local ns = api.nvim_create_namespace('emd')
 local defaults = {
   filetypes = { 'markdown' },
   render = true,
-  anti_conceal = true, -- show raw text on the cursor line
+  anti_conceal = true,  -- show raw text on the cursor line
   wrap = true,
-  icons = {
-    h = { '◉ ', '○ ', '✸ ', '✿ ', '▸ ', '· ' },
-    bullet = { '•', '◦', '▪' },
-    unchecked = '☐',
-    checked = '☑',
-    partial = '◪',
-    quote = '▋'
-  },
-  callouts = {
-    NOTE = 'DiagnosticInfo',
-    TIP = 'DiagnosticOk',
-    IMPORTANT = 'Statement',
-    WARNING = 'DiagnosticWarn',
-    CAUTION = 'DiagnosticError'
-  },
+  icons = { h = { '◉ ', '○ ', '✸ ', '✿ ', '▸ ', '· ' }, bullet = { '•', '◦', '▪' },
+    unchecked = '☐', checked = '☑', partial = '◪', quote = '▋' },
+  callouts = { NOTE = 'DiagnosticInfo', TIP = 'DiagnosticOk', IMPORTANT = 'Statement',
+    WARNING = 'DiagnosticWarn', CAUTION = 'DiagnosticError' },
 }
 local cfg
 
@@ -82,7 +71,7 @@ local function render_line(buf, row, line, fence, width, raw)
   end
   if raw then return end
   if line:match('^%s*[-*_]%s*[-*_]%s*[-*_][-*_%s]*$') and not line:match('[^-*_%s]')
-      and (row == 0 or (api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ''):match('^%s*$')) then
+    and (row == 0 or (api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ''):match('^%s*$')) then
     mark(buf, row, 0, { virt_text = { { string.rep('─', width), 'Comment' } }, virt_text_pos = 'overlay' })
     return
   end
@@ -227,7 +216,7 @@ function M.surround(left, right)
   ec = math.min(ec, #line)
   local text = line:sub(sc + 1, ec)
   if vim.startswith(text, left) and vim.endswith(text, right) and #text >= #left + #right then
-    text = text:sub(#left + 1, - #right - 1)
+    text = text:sub(#left + 1, -#right - 1)
   else
     text = left .. text .. right
   end
@@ -292,16 +281,13 @@ function M.toc()
       items[#items + 1] = { bufnr = api.nvim_get_current_buf(), lnum = i, text = string.rep('  ', #h - 1) .. t }
     end
   end
-  vim.fn.setloclist(0, {}, ' ', {
-    title = 'Contents',
-    items = items,
+  vim.fn.setloclist(0, {}, ' ', { title = 'Contents', items = items,
     quickfixtextfunc = function(info)
       local list = vim.fn.getloclist(info.winid, { id = info.id, items = 1 }).items
       local out = {}
       for i = info.start_idx, info.end_idx do out[#out + 1] = list[i].text end
       return out
-    end
-  })
+    end })
   vim.cmd.lopen()
 end
 
@@ -322,10 +308,7 @@ function M.follow()
   if not target then return false end
   target = target:match('^<(.*)>$') or target:match('^(%S+)')
   if not target then return false end
-  if target:match('^%a[%w+.-]+:') then
-    vim.ui.open(target)
-    return true
-  end
+  if target:match('^%a[%w+.-]+:') then vim.ui.open(target) return true end
   local path, anchor = target:match('^([^#]*)#?(.*)$')
   if path ~= '' then
     vim.cmd("normal! m'")
@@ -334,10 +317,7 @@ function M.follow()
   if anchor ~= '' then
     for i, l in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
       local t = l:match('^#+%s+(.*)$')
-      if t and slug(t) == anchor:lower() then
-        api.nvim_win_set_cursor(0, { i, 0 })
-        break
-      end
+      if t and slug(t) == anchor:lower() then api.nvim_win_set_cursor(0, { i, 0 }) break end
     end
   end
   return true
@@ -398,10 +378,8 @@ local function attach(buf)
 
   local group = api.nvim_create_augroup('emd_' .. buf, { clear = true })
   local last_row
-  api.nvim_create_autocmd(
-  { 'TextChanged', 'TextChangedI', 'InsertLeave', 'WinScrolled', 'BufWinEnter', 'CursorMoved', 'CursorMovedI' }, {
-    group = group,
-    buffer = buf,
+  api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'InsertLeave', 'WinScrolled', 'BufWinEnter', 'CursorMoved', 'CursorMovedI' }, {
+    group = group, buffer = buf,
     callback = function(ev)
       if ev.event:match('^CursorMoved') then
         local row = api.nvim_win_get_cursor(0)[1]
@@ -423,14 +401,11 @@ function M.setup(opts)
   end
   U.links(groups)
   local group = api.nvim_create_augroup('emd', { clear = true })
-  api.nvim_create_autocmd('FileType', {
-    group = group,
-    pattern = cfg.filetypes,
-    callback = function(ev) attach(ev.buf) end
-  })
+  api.nvim_create_autocmd('FileType', { group = group, pattern = cfg.filetypes,
+    callback = function(ev) attach(ev.buf) end })
   api.nvim_create_user_command('Emd', function(a)
     local f = ({ toggle = M.toggle_render, read = M.toggle_reading, toc = M.toc, table = M.format_table })[a.args]
-    ; (f or M.toggle_render)()
+    ;(f or M.toggle_render)()
   end, { nargs = '?', complete = function() return { 'toggle', 'read', 'toc', 'table' } end })
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if vim.tbl_contains(cfg.filetypes, vim.bo[buf].filetype) then attach(buf) end

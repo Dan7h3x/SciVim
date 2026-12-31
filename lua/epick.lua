@@ -5,34 +5,22 @@ local M = {}
 local ns = api.nvim_create_namespace('epick')
 
 local defaults = {
-  backend = 'auto',             -- 'auto' | 'skim' | 'builtin'
+  backend = 'auto',  -- 'auto' | 'skim' | 'builtin'
   skim = { bin = 'sk', typos = false, header = nil, args = {} },
   image = { backend = 'auto' }, -- 'auto' | 'kitty' | 'ueberzug' | false
   preview = true,
-  layout = 'auto',              -- 'auto' | 'side' | 'stack' | 'full'
-  hidden = true,                -- include dotfiles
-  history = 50,                 -- remembered queries per picker
+  layout = 'auto',  -- 'auto' | 'side' | 'stack' | 'full'
+  hidden = true,    -- include dotfiles
+  history = 50,     -- remembered queries per picker
   max_results = 200,
-  ignore = U.ignore,            -- never listed or searched
-  ui_select = true,             -- use the picker for vim.ui.select
+  ignore = U.ignore, -- never listed or searched
+  ui_select = true, -- use the picker for vim.ui.select
   keys = {
-    smart = '<leader><leader>',
-    files = '<leader>ff',
-    grep = '<leader>fg',
-    word = '<leader>fw',
-    buffers = '<leader>fb',
-    recent = '<leader>fr',
-    symbols = '<leader>fs',
-    workspace_symbols = '<leader>fS',
-    diagnostics = '<leader>fd',
-    help = '<F1>',
-    keymaps = '<leader>fk',
-    commands = '<leader>fc',
-    todo = '<leader>ft',
-    lines = '<leader>fl',
-    git_status = '<leader>fG',
-    pickers = '<leader>fp',
-    resume = '<leader>f.',
+    smart = '<leader><leader>', files = '<leader>ff', grep = '<leader>fg', word = '<leader>fw',
+    buffers = '<leader>fb', recent = '<leader>fr', symbols = '<leader>fs', workspace_symbols = '<leader>fS',
+    diagnostics = '<leader>fd', help = '<leader>fh', keymaps = '<leader>fk', commands = '<leader>fc',
+    todo = '<leader>ft', lines = '<leader>fl', git_status = '<leader>fG', pickers = '<leader>fp',
+    resume = '<leader>f.', spell = 'z=',
   },
 }
 local cfg = defaults
@@ -73,10 +61,7 @@ local function save_frecency()
   for i = 1, math.min(#list, 1000) do out[list[i][1]] = list[i][2] end
   vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
   local fd = io.open(data_file(), 'w')
-  if fd then
-    fd:write(vim.json.encode(out))
-    fd:close()
-  end
+  if fd then fd:write(vim.json.encode(out)) fd:close() end
 end
 
 --- Visit count weighted by how long ago the last visit was.
@@ -247,36 +232,31 @@ M.sources.files = { title = 'Files', get = function(ctx, done) list_files(ctx, d
 M.sources.buffers = { title = 'Buffers', get = function(ctx, done) done(buffer_items(ctx.cwd)) end }
 M.sources.recent = { title = 'Recent files', get = function(ctx, done) done(recent_items(ctx.cwd)) end }
 
-M.sources.smart = {
-  title = 'Smart  > @ # ? :',
-  smart = true,
+M.sources.smart = { title = 'Smart  > @ # ? :', smart = true,
   get = function(ctx, done)
     local current = ctx.file
     local first = vim.list_extend(buffer_items(ctx.cwd), recent_items(ctx.cwd))
-    changed_files_async(ctx.cwd, function(changed)
-      list_files(ctx, function(files)
-        local items, seen = {}, {}
-        local here = current ~= '' and fs.dirname(current) or ctx.cwd
-        for _, it in ipairs(vim.list_extend(first, files)) do
-          local key = it.file or it.text
-          if not seen[key] and it.file ~= current then
-            seen[key] = true
-            local boost = 0
-            if it.file then
-              boost = M.frecency(it.file) * 3 + (it.buf and 30 or 0) + (changed[it.file] and 25 or 0)
-                  + (fs.dirname(it.file) == here and 10 or 0)
-                  + (vim.startswith(it.file, ctx.cwd .. '/') and 15 or -15)
-              if changed[it.file] then it.note = (it.note and it.note .. ' ' or '') .. 'git ' .. changed[it.file] end
-            end
-            it.boost = boost
-            items[#items + 1] = it
+    changed_files_async(ctx.cwd, function(changed) list_files(ctx, function(files)
+      local items, seen = {}, {}
+      local here = current ~= '' and fs.dirname(current) or ctx.cwd
+      for _, it in ipairs(vim.list_extend(first, files)) do
+        local key = it.file or it.text
+        if not seen[key] and it.file ~= current then
+          seen[key] = true
+          local boost = 0
+          if it.file then
+            boost = M.frecency(it.file) * 3 + (it.buf and 30 or 0) + (changed[it.file] and 25 or 0)
+              + (fs.dirname(it.file) == here and 10 or 0)
+              + (vim.startswith(it.file, ctx.cwd .. '/') and 15 or -15)
+            if changed[it.file] then it.note = (it.note and it.note .. ' ' or '') .. 'git ' .. changed[it.file] end
           end
+          it.boost = boost
+          items[#items + 1] = it
         end
-        done(items)
-      end)
-    end)
-  end
-}
+      end
+      done(items)
+    end) end)
+  end }
 
 --- "pattern -- *.lua !test/*" searches only matching paths.
 local function grep_command(query, ctx)
@@ -311,406 +291,350 @@ local function grep_items(out, cwd)
   return items
 end
 
-M.sources.grep = {
-  title = 'Grep',
-  live = function(ctx, query, done)
-    if #query < 2 then return done({}) end
-    local cmd, pattern = grep_command(query, ctx)
-    ctx.pattern = pattern
-    return vim.system(cmd, { cwd = ctx.cwd, text = true }, function(res)
-      vim.schedule(function() done(grep_items(res.stdout or '', ctx.cwd)) end)
-    end)
-  end
-}
+M.sources.grep = { title = 'Grep', live = function(ctx, query, done)
+  if #query < 2 then return done({}) end
+  local cmd, pattern = grep_command(query, ctx)
+  ctx.pattern = pattern
+  return vim.system(cmd, { cwd = ctx.cwd, text = true }, function(res)
+    vim.schedule(function() done(grep_items(res.stdout or '', ctx.cwd)) end)
+  end)
+end }
 
-M.sources.todo = {
-  title = 'TODO comments',
-  get = function(ctx, done)
-    local pattern = '(TODO|FIXME|HACK|XXX|BUG)([(:]|\\b)'
-    local cmd = vim.fn.executable('rg') == 1 and
-        { 'rg', '--vimgrep', '--case-sensitive', '--hidden', '-g', '!.git', '--', pattern }
-        or { 'grep', '-rnIE', '--exclude-dir=.git', '(TODO|FIXME|HACK|XXX|BUG)', '.' }
-    vim.system(cmd, { cwd = ctx.cwd, text = true }, function(res)
-      vim.schedule(function() done(grep_items(res.stdout or '', ctx.cwd)) end)
-    end)
-  end
-}
+M.sources.todo = { title = 'TODO comments', get = function(ctx, done)
+  local pattern = '(TODO|FIXME|HACK|XXX|BUG)([(:]|\\b)'
+  local cmd = vim.fn.executable('rg') == 1 and { 'rg', '--vimgrep', '--case-sensitive', '--hidden', '-g', '!.git', '--', pattern }
+    or { 'grep', '-rnIE', '--exclude-dir=.git', '(TODO|FIXME|HACK|XXX|BUG)', '.' }
+  vim.system(cmd, { cwd = ctx.cwd, text = true }, function(res)
+    vim.schedule(function() done(grep_items(res.stdout or '', ctx.cwd)) end)
+  end)
+end }
 
-M.sources.lines = {
-  title = 'Lines',
-  get = function(ctx, done)
-    local items = {}
-    for i, l in ipairs(api.nvim_buf_get_lines(ctx.buf, 0, -1, false)) do
-      if l:match('%S') then items[#items + 1] = { text = ('%4d  %s'):format(i, l), buf = ctx.buf, lnum = i } end
-    end
-    done(items)
+M.sources.lines = { title = 'Lines', get = function(ctx, done)
+  local items = {}
+  for i, l in ipairs(api.nvim_buf_get_lines(ctx.buf, 0, -1, false)) do
+    if l:match('%S') then items[#items + 1] = { text = ('%4d  %s'):format(i, l), buf = ctx.buf, lnum = i } end
   end
-}
+  done(items)
+end }
 
 local kinds = vim.lsp.protocol.SymbolKind
 local function symbol_item(name, kind, depth, ctx, file, lnum, col)
-  return {
-    text = string.rep('  ', depth) .. name,
-    note = kind,
-    file = file,
-    buf = not file and ctx.buf or nil,
-    lnum = lnum,
-    col = col
-  }
+  return { text = string.rep('  ', depth) .. name, note = kind, file = file, buf = not file and ctx.buf or nil,
+    lnum = lnum, col = col }
 end
 
-M.sources.symbols = {
-  title = 'Symbols',
-  get = function(ctx, done)
-    local client = vim.lsp.get_clients({ bufnr = ctx.buf, method = 'textDocument/documentSymbol' })[1]
-    local function from_treesitter()
-      local ok, esitter = pcall(require, 'esitter')
-      local items = {}
-      if ok then
-        for _, kind in ipairs({ 'function', 'class' }) do
-          for _, n in ipairs(esitter.nodes(kind, ctx.buf)) do
-            local r, c = n:start()
-            local line = api.nvim_buf_get_lines(ctx.buf, r, r + 1, false)[1] or ''
-            items[#items + 1] = symbol_item(vim.trim(line), kind, 0, ctx, nil, r + 1, c + 1)
-          end
-        end
-      end
-      table.sort(items, function(a, b) return a.lnum < b.lnum end)
-      done(items)
-    end
-    if not client then return from_treesitter() end
-    local params = { textDocument = vim.lsp.util.make_text_document_params(ctx.buf) }
-    client:request('textDocument/documentSymbol', params, function(err, result)
-      if err or not result then return from_treesitter() end
-      local items = {}
-      local function add(list, depth)
-        for _, s in ipairs(list) do
-          local range = s.selectionRange or (s.location and s.location.range)
-          items[#items + 1] = symbol_item(s.name, kinds[s.kind] or '', depth, ctx, nil,
-            range.start.line + 1, range.start.character + 1)
-          if s.children then add(s.children, depth + 1) end
-        end
-      end
-      add(result, 0)
-      done(items)
-    end, ctx.buf)
-  end
-}
-
-M.sources.workspace_symbols = {
-  title = 'Workspace symbols',
-  live = function(ctx, query, done)
-    local client = vim.lsp.get_clients({ bufnr = ctx.buf, method = 'workspace/symbol' })[1]
-    if not client then return done({}) end
-    local _, id = client:request('workspace/symbol', { query = query }, function(_, result)
-      local items = {}
-      for _, s in ipairs(result or {}) do
-        local loc = s.location
-        local file = vim.uri_to_fname(loc.uri)
-        local range = loc.range or { start = { line = 0, character = 0 } }
-        items[#items + 1] = symbol_item(s.name, (kinds[s.kind] or '') .. '  ' .. vim.fn.fnamemodify(file, ':.'), 0, ctx,
-          file, range.start.line + 1, range.start.character + 1)
-      end
-      done(items)
-    end, ctx.buf)
-    return { kill = function() if id then client:cancel_request(id) end end }
-  end
-}
-
-M.sources.diagnostics = {
-  title = 'Diagnostics',
-  get = function(_, done)
-    local list = vim.diagnostic.get(nil)
-    table.sort(list, function(a, b) return a.severity < b.severity end)
-    done(vim.tbl_map(function(d)
-      local name = api.nvim_buf_get_name(d.bufnr)
-      return {
-        text = ('%s:%d  %s'):format(vim.fn.fnamemodify(name, ':.'), d.lnum + 1, (d.message:gsub('\n', ' '))),
-        icon = U.diag(d.severity),
-        icon_hl = ({ 'DiagnosticError', 'DiagnosticWarn', 'DiagnosticInfo', 'DiagnosticHint' })[d.severity],
-        buf = d.bufnr,
-        lnum = d.lnum + 1,
-        col = d.col + 1
-      }
-    end, list))
-  end
-}
-
-M.sources.git_status = {
-  title = 'Git changes',
-  get = function(ctx, done)
-    local set = changed_files(ctx.cwd)
+M.sources.symbols = { title = 'Symbols', get = function(ctx, done)
+  local client = vim.lsp.get_clients({ bufnr = ctx.buf, method = 'textDocument/documentSymbol' })[1]
+  local function from_treesitter()
+    local ok, esitter = pcall(require, 'esitter')
     local items = {}
-    for path, code in pairs(set) do items[#items + 1] = file_item(path, ctx.cwd, { note = code }) end
-    table.sort(items, function(a, b) return a.text < b.text end)
+    if ok then
+      for _, kind in ipairs({ 'function', 'class' }) do
+        for _, n in ipairs(esitter.nodes(kind, ctx.buf)) do
+          local r, c = n:start()
+          local line = api.nvim_buf_get_lines(ctx.buf, r, r + 1, false)[1] or ''
+          items[#items + 1] = symbol_item(vim.trim(line), kind, 0, ctx, nil, r + 1, c + 1)
+        end
+      end
+    end
+    table.sort(items, function(a, b) return a.lnum < b.lnum end)
     done(items)
-  end,
-  preview = function(item, ctx)
-    local _, out = U.run({ 'git', 'diff', 'HEAD', '--', item.file }, { cwd = ctx.cwd, timeout = 2000 })
-    if out ~= '' then return vim.split(out, '\n'), 'diff' end
   end
-}
+  if not client then return from_treesitter() end
+  local params = { textDocument = vim.lsp.util.make_text_document_params(ctx.buf) }
+  client:request('textDocument/documentSymbol', params, function(err, result)
+    if err or not result then return from_treesitter() end
+    local items = {}
+    local function add(list, depth)
+      for _, s in ipairs(list) do
+        local range = s.selectionRange or (s.location and s.location.range)
+        items[#items + 1] = symbol_item(s.name, kinds[s.kind] or '', depth, ctx, nil,
+          range.start.line + 1, range.start.character + 1)
+        if s.children then add(s.children, depth + 1) end
+      end
+    end
+    add(result, 0)
+    done(items)
+  end, ctx.buf)
+end }
+
+M.sources.workspace_symbols = { title = 'Workspace symbols', live = function(ctx, query, done)
+  local client = vim.lsp.get_clients({ bufnr = ctx.buf, method = 'workspace/symbol' })[1]
+  if not client then return done({}) end
+  local _, id = client:request('workspace/symbol', { query = query }, function(_, result)
+    local items = {}
+    for _, s in ipairs(result or {}) do
+      local loc = s.location
+      local file = vim.uri_to_fname(loc.uri)
+      local range = loc.range or { start = { line = 0, character = 0 } }
+      items[#items + 1] = symbol_item(s.name, (kinds[s.kind] or '') .. '  ' .. vim.fn.fnamemodify(file, ':.'), 0, ctx,
+        file, range.start.line + 1, range.start.character + 1)
+    end
+    done(items)
+  end, ctx.buf)
+  return { kill = function() if id then client:cancel_request(id) end end }
+end }
+
+M.sources.diagnostics = { title = 'Diagnostics', get = function(_, done)
+  local list = vim.diagnostic.get(nil)
+  table.sort(list, function(a, b) return a.severity < b.severity end)
+  done(vim.tbl_map(function(d)
+    local name = api.nvim_buf_get_name(d.bufnr)
+    return { text = ('%s:%d  %s'):format(vim.fn.fnamemodify(name, ':.'), d.lnum + 1, (d.message:gsub('\n', ' '))),
+      icon = U.diag(d.severity), icon_hl = ({ 'DiagnosticError', 'DiagnosticWarn', 'DiagnosticInfo', 'DiagnosticHint' })[d.severity],
+      buf = d.bufnr, lnum = d.lnum + 1, col = d.col + 1 }
+  end, list))
+end }
+
+M.sources.git_status = { title = 'Git changes', get = function(ctx, done)
+  local set = changed_files(ctx.cwd)
+  local items = {}
+  for path, code in pairs(set) do items[#items + 1] = file_item(path, ctx.cwd, { note = code }) end
+  table.sort(items, function(a, b) return a.text < b.text end)
+  done(items)
+end, preview = function(item, ctx)
+  local _, out = U.run({ 'git', 'diff', 'HEAD', '--', item.file }, { cwd = ctx.cwd, timeout = 2000 })
+  if out ~= '' then return vim.split(out, '\n'), 'diff' end
+end }
 
 local function git_lines(args, cwd)
   local ok, out, err = U.run(vim.list_extend({ 'git' }, args), { cwd = cwd, timeout = 3000 })
   return vim.split(vim.trim(ok and out or err), '\n', { trimempty = true }), ok
 end
 
-M.sources.git_log = {
-  title = 'Git commits',
-  get = function(ctx, done)
-    local lines, ok = git_lines({ 'log', '-n', '500', '--date=short', '--pretty=format:%h %ad %an  %s' }, ctx.cwd)
-    done(ok and vim.tbl_map(function(l) return { text = l, hash = l:match('^%x+') } end, lines) or {})
-  end,
-  preview = function(item, ctx) return git_lines({ 'show', '--stat', '--patch', item.hash }, ctx.cwd), 'git' end,
-  confirm = function(item, _, ctx)
-    vim.cmd('botright new')
-    api.nvim_buf_set_lines(0, 0, -1, false, (git_lines({ 'show', '--stat', '--patch', item.hash }, ctx.cwd)))
-    vim.bo.buftype, vim.bo.bufhidden, vim.bo.filetype, vim.bo.modified = 'nofile', 'wipe', 'git', false
-  end
-}
+M.sources.git_log = { title = 'Git commits', get = function(ctx, done)
+  local lines, ok = git_lines({ 'log', '-n', '500', '--date=short', '--pretty=format:%h %ad %an  %s' }, ctx.cwd)
+  done(ok and vim.tbl_map(function(l) return { text = l, hash = l:match('^%x+') } end, lines) or {})
+end, preview = function(item, ctx) return git_lines({ 'show', '--stat', '--patch', item.hash }, ctx.cwd), 'git' end,
+confirm = function(item, _, ctx)
+  vim.cmd('botright new')
+  api.nvim_buf_set_lines(0, 0, -1, false, (git_lines({ 'show', '--stat', '--patch', item.hash }, ctx.cwd)))
+  vim.bo.buftype, vim.bo.bufhidden, vim.bo.filetype, vim.bo.modified = 'nofile', 'wipe', 'git', false
+end }
 
-M.sources.git_branches = {
-  title = 'Git branches',
-  get = function(ctx, done)
-    local lines, ok = git_lines({ 'branch', '--format=%(refname:short)' }, ctx.cwd)
-    done(ok and vim.tbl_map(function(l) return { text = l } end, lines) or {})
-  end,
-  preview = function(item, ctx)
-    return git_lines({ 'log', '--graph', '--oneline', '-n', '60', item.text }, ctx.cwd),
-        'git'
-  end,
-  confirm = function(item, _, ctx)
-    local lines, ok = git_lines({ 'switch', item.text }, ctx.cwd)
-    notify(ok and ('switched to ' .. item.text) or table.concat(lines, ' '), ok and 2 or 4)
-    vim.cmd('silent! checktime')
-  end
-}
+M.sources.git_branches = { title = 'Git branches', get = function(ctx, done)
+  local lines, ok = git_lines({ 'branch', '--format=%(refname:short)' }, ctx.cwd)
+  done(ok and vim.tbl_map(function(l) return { text = l } end, lines) or {})
+end, preview = function(item, ctx) return git_lines({ 'log', '--graph', '--oneline', '-n', '60', item.text }, ctx.cwd), 'git' end,
+confirm = function(item, _, ctx)
+  local lines, ok = git_lines({ 'switch', item.text }, ctx.cwd)
+  notify(ok and ('switched to ' .. item.text) or table.concat(lines, ' '), ok and 2 or 4)
+  vim.cmd('silent! checktime')
+end }
 
-M.sources.quickfix = {
-  title = 'Quickfix',
-  get = function(_, done)
-    done(vim.tbl_map(function(e)
-      local name = e.bufnr > 0 and api.nvim_buf_get_name(e.bufnr) or ''
-      return {
-        text = ('%s:%d  %s'):format(vim.fn.fnamemodify(name, ':.'), e.lnum, vim.trim(e.text)),
-        file = name ~= '' and name or nil,
-        lnum = e.lnum,
-        col = e.col
-      }
-    end, vim.tbl_filter(function(e) return e.valid == 1 end, vim.fn.getqflist())))
-  end
-}
+M.sources.quickfix = { title = 'Quickfix', get = function(_, done)
+  done(vim.tbl_map(function(e)
+    local name = e.bufnr > 0 and api.nvim_buf_get_name(e.bufnr) or ''
+    return { text = ('%s:%d  %s'):format(vim.fn.fnamemodify(name, ':.'), e.lnum, vim.trim(e.text)),
+      file = name ~= '' and name or nil, lnum = e.lnum, col = e.col }
+  end, vim.tbl_filter(function(e) return e.valid == 1 end, vim.fn.getqflist())))
+end }
 
-M.sources.jumps = {
-  title = 'Jumps',
-  get = function(ctx, done)
-    local items, jumps = {}, vim.fn.getjumplist(ctx.win)[1]
-    for i = #jumps, 1, -1 do
-      local j = jumps[i]
-      if api.nvim_buf_is_valid(j.bufnr) and api.nvim_buf_get_name(j.bufnr) ~= '' then
-        vim.fn.bufload(j.bufnr)
-        items[#items + 1] = {
-          text = ('%s:%d  %s'):format(vim.fn.fnamemodify(api.nvim_buf_get_name(j.bufnr), ':.'), j.lnum,
-            vim.trim(api.nvim_buf_get_lines(j.bufnr, j.lnum - 1, j.lnum, false)[1] or '')),
-          buf = j.bufnr,
-          lnum = j.lnum,
-          col = j.col + 1
-        }
-      end
+M.sources.jumps = { title = 'Jumps', get = function(ctx, done)
+  local items, jumps = {}, vim.fn.getjumplist(ctx.win)[1]
+  for i = #jumps, 1, -1 do
+    local j = jumps[i]
+    if api.nvim_buf_is_valid(j.bufnr) and api.nvim_buf_get_name(j.bufnr) ~= '' then
+      vim.fn.bufload(j.bufnr)
+      items[#items + 1] = { text = ('%s:%d  %s'):format(vim.fn.fnamemodify(api.nvim_buf_get_name(j.bufnr), ':.'), j.lnum,
+        vim.trim(api.nvim_buf_get_lines(j.bufnr, j.lnum - 1, j.lnum, false)[1] or '')), buf = j.bufnr, lnum = j.lnum, col = j.col + 1 }
     end
-    done(items)
   end
-}
+  done(items)
+end }
 
 local function history_source(title, kind, key)
-  return {
-    title = title,
-    get = function(_, done)
-      local items = {}
-      for i = vim.fn.histnr(kind), 1, -1 do
-        local v = vim.fn.histget(kind, i)
-        if v ~= '' then items[#items + 1] = { text = v } end
-      end
-      done(items)
-    end,
-    confirm = function(item) api.nvim_feedkeys(key .. item.text, 'n', false) end
-  }
+  return { title = title, get = function(_, done)
+    local items = {}
+    for i = vim.fn.histnr(kind), 1, -1 do
+      local v = vim.fn.histget(kind, i)
+      if v ~= '' then items[#items + 1] = { text = v } end
+    end
+    done(items)
+  end, confirm = function(item) api.nvim_feedkeys(key .. item.text, 'n', false) end }
 end
 M.sources.command_history = history_source('Command history', 'cmd', ':')
 M.sources.search_history = history_source('Search history', 'search', '/')
 
-M.sources.directories = {
-  title = 'Directories',
-  get = function(ctx, done)
-    local items = {}
-    for name, type in fs.dir(ctx.cwd, { depth = 5, skip = function(d)
-      return not vim.list_contains(cfg.ignore, fs.basename(d))
-    end }) do
-      if type == 'directory' and not vim.list_contains(cfg.ignore, fs.basename(name)) then
-        items[#items + 1] = { text = name .. '/', dir = fs.joinpath(ctx.cwd, name) }
-      end
-      if #items >= 5000 then break end
+M.sources.directories = { title = 'Directories', get = function(ctx, done)
+  local items = {}
+  for name, type in fs.dir(ctx.cwd, { depth = 5, skip = function(d)
+    return not vim.list_contains(cfg.ignore, fs.basename(d))
+  end }) do
+    if type == 'directory' and not vim.list_contains(cfg.ignore, fs.basename(name)) then
+      items[#items + 1] = { text = name .. '/', dir = fs.joinpath(ctx.cwd, name) }
     end
-    done(items)
-  end,
-  confirm = function(item)
-    local ok, etree = pcall(require, 'etree')
-    if ok and package.loaded.etree then etree.open(item.dir) else vim.cmd.edit(vim.fn.fnameescape(item.dir)) end
+    if #items >= 5000 then break end
   end
-}
+  done(items)
+end, confirm = function(item)
+  local ok, etree = pcall(require, 'etree')
+  if ok and package.loaded.etree then etree.open(item.dir) else vim.cmd.edit(vim.fn.fnameescape(item.dir)) end
+end }
 
-M.sources.help = {
-  title = 'Help',
-  get = function(_, done)
-    local items, seen = {}, {}
-    for _, tags in ipairs(api.nvim_get_runtime_file('doc/tags', true)) do
-      for line in io.lines(tags) do
-        local tag = line:match('^([^\t]+)')
-        if tag and not seen[tag] then
-          seen[tag] = true
-          items[#items + 1] = { text = tag }
-        end
-      end
+M.sources.help = { title = 'Help', get = function(_, done)
+  local items, seen = {}, {}
+  for _, tags in ipairs(api.nvim_get_runtime_file('doc/tags', true)) do
+    for line in io.lines(tags) do
+      local tag = line:match('^([^\t]+)')
+      if tag and not seen[tag] then seen[tag] = true items[#items + 1] = { text = tag } end
     end
-    done(items)
-  end,
-  confirm = function(item, how) vim.cmd({ cmd = 'help', args = { item.text }, mods = { vertical = how == 'vsplit' } }) end,
-  preview = function(item)
-    for _, tags in ipairs(api.nvim_get_runtime_file('doc/tags', true)) do
-      for line in io.lines(tags) do
-        local tag, file = line:match('^([^\t]+)\t([^\t]+)')
-        if tag == item.text then
-          local path = fs.joinpath(fs.dirname(tags), file)
-          local ok, lines = pcall(vim.fn.readfile, path)
-          if not ok then return { '(cannot read)' } end
-          local target = 1
-          for i, l in ipairs(lines) do
-            if l:find('*' .. tag .. '*', 1, true) then
-              target = i
-              break
-            end
-          end
-          return lines, 'help', target, file
-        end
-      end
-    end
-    return { item.text }
   end
-}
+  done(items)
+end, confirm = function(item, how) vim.cmd({ cmd = 'help', args = { item.text }, mods = { vertical = how == 'vsplit' } }) end,
+preview = function(item)
+  for _, tags in ipairs(api.nvim_get_runtime_file('doc/tags', true)) do
+    for line in io.lines(tags) do
+      local tag, file = line:match('^([^\t]+)\t([^\t]+)')
+      if tag == item.text then
+        local path = fs.joinpath(fs.dirname(tags), file)
+        local ok, lines = pcall(vim.fn.readfile, path)
+        if not ok then return { '(cannot read)' } end
+        local target = 1
+        for i, l in ipairs(lines) do
+          if l:find('*' .. tag .. '*', 1, true) then target = i break end
+        end
+        return lines, 'help', target, file
+      end
+    end
+  end
+  return { item.text }
+end }
 
-M.sources.commands = {
-  title = 'Commands',
-  get = function(_, done)
-    done(vim.tbl_map(function(c) return { text = c } end, vim.fn.getcompletion('', 'command')))
-  end,
-  confirm = function(item) api.nvim_feedkeys(':' .. item.text .. ' ', 'n', false) end,
-  preview = function(item)
-    local c = api.nvim_get_commands({})[item.text] or api.nvim_buf_get_commands(0, {})[item.text]
-    if not c then return { ':' .. item.text, '', 'Builtin command. See :help :' .. item.text } end
-    return vim.list_extend({ ':' .. item.text, '', 'args: ' .. c.nargs .. (c.bang and '   accepts !' or '')
+M.sources.commands = { title = 'Commands', get = function(_, done)
+  done(vim.tbl_map(function(c) return { text = c } end, vim.fn.getcompletion('', 'command')))
+end, confirm = function(item) api.nvim_feedkeys(':' .. item.text .. ' ', 'n', false) end,
+preview = function(item)
+  local c = api.nvim_get_commands({})[item.text] or api.nvim_buf_get_commands(0, {})[item.text]
+  if not c then return { ':' .. item.text, '', 'Builtin command. See :help :' .. item.text } end
+  return vim.list_extend({ ':' .. item.text, '', 'args: ' .. c.nargs .. (c.bang and '   accepts !' or '')
     .. (c.range and '   accepts a range' or ''), '' }, vim.split(c.definition or '', '\n'))
-  end
-}
+end }
 
-M.sources.keymaps = {
-  title = 'Keymaps',
-  get = function(ctx, done)
-    local items = {}
-    for _, mode in ipairs({ 'n', 'x', 'i', 't' }) do
-      for _, list in ipairs({ api.nvim_get_keymap(mode), api.nvim_buf_get_keymap(ctx.buf, mode) }) do
-        for _, m in ipairs(list) do
-          if not m.lhs:find('^<Plug>') and not (m.desc or ''):find('^Ekeys trigger') then
-            local lhs = m.lhs:gsub(' ', '<Space>')
-            items[#items + 1] = {
-              text = ('%s  %-18s %s'):format(mode, lhs, m.desc or m.rhs or ''),
-              lhs = m.lhs,
-              mode = mode,
-              rhs = m.rhs,
-              desc = m.desc,
-              callback = m.callback
-            }
-          end
+M.sources.keymaps = { title = 'Keymaps', get = function(ctx, done)
+  local items = {}
+  for _, mode in ipairs({ 'n', 'x', 'i', 't' }) do
+    for _, list in ipairs({ api.nvim_get_keymap(mode), api.nvim_buf_get_keymap(ctx.buf, mode) }) do
+      for _, m in ipairs(list) do
+        if not m.lhs:find('^<Plug>') and not (m.desc or ''):find('^Ekeys trigger') then
+          local lhs = m.lhs:gsub(' ', '<Space>')
+          items[#items + 1] = { text = ('%s  %-18s %s'):format(mode, lhs, m.desc or m.rhs or ''), lhs = m.lhs, mode = mode,
+            rhs = m.rhs, desc = m.desc, callback = m.callback }
         end
       end
     end
-    done(items)
-  end,
-  confirm = function(item)
-    if item.mode == 'n' then api.nvim_feedkeys(vim.keycode((item.lhs:gsub(' ', '<Space>'))), 'm', false) end
-  end,
-  preview = function(item)
-    -- show the Lua code behind the mapping when there is some
-    local info = item.callback and debug.getinfo(item.callback, 'S')
-    if info and info.source:sub(1, 1) == '@' and uv.fs_stat(info.source:sub(2)) then
-      local path = info.source:sub(2)
-      return vim.fn.readfile(path), 'lua', info.linedefined, fs.basename(path)
-    end
-    return { 'mode: ' .. item.mode, 'keys: ' .. item.lhs, 'runs: ' .. (item.rhs or ''), item.desc or '' }
   end
-}
-
-M.sources.colorschemes = {
-  title = 'Colorschemes',
-  get = function(_, done)
-    done(vim.tbl_map(function(c) return { text = c } end, vim.fn.getcompletion('', 'color')))
-  end,
-  confirm = function(item) vim.cmd.colorscheme(item.text) end,
-  -- the scheme is applied while you move, and undone if you cancel
-  preview = function(item)
-    pcall(vim.cmd.colorscheme, item.text)
-    return { '-- ' .. item.text, 'local function greet(name)', '  local count = 42', '  if name then',
-      '    print("hello " .. name, count, true)', '  end', 'end' }, 'lua'
-  end,
-  restore = function(ctx)
-    if vim.g.colors_name ~= ctx.colorscheme then pcall(vim.cmd.colorscheme, ctx.colorscheme or 'default') end
+  done(items)
+end, confirm = function(item)
+  if item.mode == 'n' then api.nvim_feedkeys(vim.keycode((item.lhs:gsub(' ', '<Space>'))), 'm', false) end
+end, preview = function(item)
+  -- show the Lua code behind the mapping when there is some
+  local info = item.callback and debug.getinfo(item.callback, 'S')
+  if info and info.source:sub(1, 1) == '@' and uv.fs_stat(info.source:sub(2)) then
+    local path = info.source:sub(2)
+    return vim.fn.readfile(path), 'lua', info.linedefined, fs.basename(path)
   end
-}
+  return { 'mode: ' .. item.mode, 'keys: ' .. item.lhs, 'runs: ' .. (item.rhs or ''), item.desc or '' }
+end }
 
-M.sources.registers = {
-  title = 'Registers',
-  get = function(_, done)
-    local items = {}
-    for r in ('"+*0123456789abcdefghijklmnopqrstuvwxyz-.:/'):gmatch('.') do
-      local ok, v = pcall(vim.fn.getreg, r)
-      if ok and v ~= '' then items[#items + 1] = { text = r .. '  ' .. v:gsub('\n', '⏎'):sub(1, 200), reg = r } end
-    end
-    done(items)
-  end,
-  confirm = function(item) vim.cmd('normal! "' .. item.reg .. 'p') end,
-  preview = function(item) return vim.split(vim.fn.getreg(item.reg), '\n') end
-}
+M.sources.colorschemes = { title = 'Colorschemes', get = function(_, done)
+  done(vim.tbl_map(function(c) return { text = c } end, vim.fn.getcompletion('', 'color')))
+end, confirm = function(item) vim.cmd.colorscheme(item.text) end,
+-- the scheme is applied while you move, and undone if you cancel
+preview = function(item)
+  pcall(vim.cmd.colorscheme, item.text)
+  return { '-- ' .. item.text, 'local function greet(name)', '  local count = 42', '  if name then',
+    '    print("hello " .. name, count, true)', '  end', 'end' }, 'lua'
+end, restore = function(ctx)
+  if vim.g.colors_name ~= ctx.colorscheme then pcall(vim.cmd.colorscheme, ctx.colorscheme or 'default') end
+end }
 
-M.sources.marks = {
-  title = 'Marks',
-  get = function(ctx, done)
-    local items = {}
-    for _, m in ipairs(vim.list_extend(vim.fn.getmarklist(ctx.buf), vim.fn.getmarklist())) do
-      local name = m.mark:sub(2)
-      if name:match('^%a$') then
-        local file = m.file and fs.normalize(vim.fn.fnamemodify(m.file, ':p'))
-        items[#items + 1] = {
-          text = name .. '  ' .. (file and vim.fn.fnamemodify(file, ':.') or 'this buffer') .. ':' .. m.pos[2],
-          file = file,
-          buf = not file and ctx.buf or nil,
-          lnum = m.pos[2],
-          col = m.pos[3]
-        }
-      end
-    end
-    done(items)
+M.sources.registers = { title = 'Registers', get = function(_, done)
+  local items = {}
+  for r in ('"+*0123456789abcdefghijklmnopqrstuvwxyz-.:/'):gmatch('.') do
+    local ok, v = pcall(vim.fn.getreg, r)
+    if ok and v ~= '' then items[#items + 1] = { text = r .. '  ' .. v:gsub('\n', '⏎'):sub(1, 200), reg = r } end
   end
-}
+  done(items)
+end, confirm = function(item) vim.cmd('normal! "' .. item.reg .. 'p') end,
+preview = function(item) return vim.split(vim.fn.getreg(item.reg), '\n') end }
 
-M.sources.pickers = {
-  title = 'Pickers',
-  get = function(_, done)
-    local names = vim.tbl_keys(M.sources)
-    table.sort(names)
-    done(vim.tbl_map(function(n) return { text = n } end, names))
-  end,
-  confirm = function(item) vim.schedule(function() M.open(item.text) end) end
-}
+M.sources.marks = { title = 'Marks', get = function(ctx, done)
+  local items = {}
+  for _, m in ipairs(vim.list_extend(vim.fn.getmarklist(ctx.buf), vim.fn.getmarklist())) do
+    local name = m.mark:sub(2)
+    if name:match('^%a$') then
+      local file = m.file and fs.normalize(vim.fn.fnamemodify(m.file, ':p'))
+      items[#items + 1] = { text = name .. '  ' .. (file and vim.fn.fnamemodify(file, ':.') or 'this buffer') .. ':' .. m.pos[2],
+        file = file, buf = not file and ctx.buf or nil, lnum = m.pos[2], col = m.pos[3] }
+    end
+  end
+  done(items)
+end }
+
+--- The word at the cursor of a buffer and its byte range.
+local function word_at(win, buf)
+  local row, col = unpack(api.nvim_win_get_cursor(win))
+  local line = api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ''
+  local from = 1
+  while true do
+    local s, e = vim.regex([[\%(\k\|'\)\+]]):match_str(line:sub(from))
+    if not s then return end
+    s, e = s + from, e + from - 1
+    if col < e then
+      local word = line:sub(s, e)
+      local lead, core = word:match("^('*)(.-)'*$")
+      if core == '' then return end
+      s = s + #lead
+      return { word = core, row = row, s = s - 1, e = s - 1 + #core, line = line }
+    end
+    from = e + 1
+  end
+end
+
+M.sources.spell = { title = 'Spelling', get = function(ctx, done)
+  local at = word_at(ctx.win, ctx.buf)
+  if not at then
+    notify('no word under the cursor')
+    return done({})
+  end
+  ctx.spell = at
+  -- suggestions need spell checking to be loaded for the window
+  local before = vim.wo[ctx.win].spell
+  vim.wo[ctx.win].spell = true
+  local ok, list = pcall(api.nvim_win_call, ctx.win, function() return vim.fn.spellsuggest(at.word, 30) end)
+  vim.wo[ctx.win].spell = before
+  local items = {}
+  for _, w in ipairs(ok and list or {}) do items[#items + 1] = { text = w, replace = w } end
+  items[#items + 1] = { text = '+ add "' .. at.word .. '" to the dictionary', action = 'zg' }
+  items[#items + 1] = { text = '- mark "' .. at.word .. '" as wrong', action = 'zw' }
+  done(items)
+end, preview = function(item, ctx)
+  local at = ctx.spell
+  if not at then return { '' } end
+  local after = item.replace and (at.line:sub(1, at.s) .. item.replace .. at.line:sub(at.e + 1)) or at.line
+  return { at.word .. (item.replace and ('  →  ' .. item.replace) or ''), '', 'now:    ' .. vim.trim(at.line),
+    'after:  ' .. vim.trim(after) }, ''
+end, confirm = function(item, _, ctx)
+  local at = ctx.spell
+  if not at or not api.nvim_buf_is_valid(ctx.buf) then return end
+  if item.action then
+    local ok, err = pcall(api.nvim_win_call, ctx.win, function() vim.cmd('normal! ' .. item.action) end)
+    if not ok then notify(tostring(err):gsub('^.-:%s', ''), 4) end
+    return
+  end
+  if api.nvim_buf_get_text(ctx.buf, at.row - 1, at.s, at.row - 1, at.e, {})[1] ~= at.word then
+    return notify('the line changed; nothing replaced', 3)
+  end
+  api.nvim_buf_set_text(ctx.buf, at.row - 1, at.s, at.row - 1, at.e, { item.replace })
+  pcall(api.nvim_win_set_cursor, ctx.win, { at.row, at.s })
+end }
+
+M.sources.pickers = { title = 'Pickers', get = function(_, done)
+  local names = vim.tbl_keys(M.sources)
+  table.sort(names)
+  done(vim.tbl_map(function(n) return { text = n } end, names))
+end, confirm = function(item) vim.schedule(function() M.open(item.text) end) end }
 
 -- matching --------------------------------------------------------------------
 --- Query terms, all of which must match: fuzzy, 'literal, ^prefix, suffix$, !exclude.
@@ -718,17 +642,11 @@ local function parse_query(query)
   local terms = {}
   for word in query:gmatch('%S+') do
     local t = { kind = 'fuzzy', text = word }
-    if word:sub(1, 1) == '!' then
-      t = { kind = 'not', text = word:sub(2) }
-    elseif word:sub(1, 1) == "'" then
-      t = { kind = 'literal', text = word:sub(2) }
-    elseif #word > 2 and word:sub(1, 1) == '^' and word:sub(-1) == '$' then
-      t = { kind = 'exact', text = word:sub(2, -2) }
-    elseif word:sub(1, 1) == '^' then
-      t = { kind = 'prefix', text = word:sub(2) }
-    elseif #word > 1 and word:sub(-1) == '$' then
-      t = { kind = 'suffix', text = word:sub(1, -2) }
-    end
+    if word:sub(1, 1) == '!' then t = { kind = 'not', text = word:sub(2) }
+    elseif word:sub(1, 1) == "'" then t = { kind = 'literal', text = word:sub(2) }
+    elseif #word > 2 and word:sub(1, 1) == '^' and word:sub(-1) == '$' then t = { kind = 'exact', text = word:sub(2, -2) }
+    elseif word:sub(1, 1) == '^' then t = { kind = 'prefix', text = word:sub(2) }
+    elseif #word > 1 and word:sub(-1) == '$' then t = { kind = 'suffix', text = word:sub(1, -2) } end
     if t.text ~= '' then terms[#terms + 1] = t end
   end
   return terms
@@ -827,19 +745,9 @@ local function layout(want_preview, mode)
 end
 
 local function open_float(buf, box, enter, title, focusable)
-  return api.nvim_open_win(buf, enter, {
-    relative = 'editor',
-    style = 'minimal',
-    border = U.border,
-    row = box.row,
-    col = box.col,
-    width = box.width,
-    height = box.height,
-    zindex = 60,
-    focusable = focusable ~= false,
-    title = title and (' ' .. title .. ' ') or nil,
-    title_pos = title and 'center' or nil
-  })
+  return api.nvim_open_win(buf, enter, { relative = 'editor', style = 'minimal', border = U.border,
+    row = box.row, col = box.col, width = box.width, height = box.height, zindex = 60,
+    focusable = focusable ~= false, title = title and (' ' .. title .. ' ') or nil, title_pos = title and 'center' or nil })
 end
 
 function open_preview(box)
@@ -878,7 +786,7 @@ local function preview_content(item, source, ctx)
     local total = api.nvim_buf_line_count(item.buf)
     local first = math.max(0, (item.lnum or 1) - 2000)
     return api.nvim_buf_get_lines(item.buf, first, math.min(total, first + 4000), false), vim.bo[item.buf].filetype,
-        item.lnum and item.lnum - first
+      item.lnum and item.lnum - first
   end
   if item.dir then return read_preview(item.dir) end
   if not item.file then return { item.text or '' }, '' end
@@ -951,16 +859,8 @@ end
 local function update_preview()
   if not (P and valid(P.preview_win)) then return end
   local e = P.shown[P.sel]
-  M.render_preview({
-    buf = P.preview_buf,
-    win = P.preview_win,
-    item = e and e.item,
-    source = P.source,
-    source_name = P.source_name,
-    ctx = P.ctx,
-    line = P.line_override,
-    help = P.help
-  })
+  M.render_preview({ buf = P.preview_buf, win = P.preview_win, item = e and e.item, source = P.source,
+    source_name = P.source_name, ctx = P.ctx, line = P.line_override, help = P.help })
 end
 
 local function draw_list()
@@ -972,15 +872,7 @@ local function draw_list()
     local icon = it.icon and (it.icon .. ' ') or ''
     local text = it.text:gsub('\n', ' ')
     lines[i] = mark .. icon .. text
-    marks[i] = {
-      prefix = #mark + #icon,
-      mark = #mark,
-      icon = it.icon_hl,
-      positions = e.positions,
-      note = it.note,
-      text =
-          text
-    }
+    marks[i] = { prefix = #mark + #icon, mark = #mark, icon = it.icon_hl, positions = e.positions, note = it.note, text = text }
   end
   if #lines == 0 then lines = { P.loading and '  …' or '  no results' } end
   local buf = P.list_buf
@@ -990,10 +882,7 @@ local function draw_list()
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for i, m in ipairs(marks) do
     local row = i - 1
-    if lines[i]:sub(1, m.mark) ~= ' ' then
-      api.nvim_buf_set_extmark(buf, ns, row, 0,
-        { end_col = m.mark, hl_group = 'EpackKey' })
-    end
+    if lines[i]:sub(1, m.mark) ~= ' ' then api.nvim_buf_set_extmark(buf, ns, row, 0, { end_col = m.mark, hl_group = 'EpackKey' }) end
     if m.icon then api.nvim_buf_set_extmark(buf, ns, row, m.mark, { end_col = m.prefix, hl_group = m.icon }) end
     for _, pos in ipairs(m.positions or {}) do
       local s = vim.fn.byteidx(m.text, pos)
@@ -1003,8 +892,7 @@ local function draw_list()
       end
     end
     if m.note then
-      api.nvim_buf_set_extmark(buf, ns, row, 0,
-        { virt_text = { { m.note .. ' ', 'EpackMuted' } }, virt_text_pos = 'right_align' })
+      api.nvim_buf_set_extmark(buf, ns, row, 0, { virt_text = { { m.note .. ' ', 'EpackMuted' } }, virt_text_pos = 'right_align' })
     end
   end
   P.sel = math.max(1, math.min(P.sel, math.max(1, #P.shown)))
@@ -1020,10 +908,7 @@ local prefixes = { ['>'] = 'commands', ['@'] = 'symbols', ['#'] = 'grep', ['?'] 
 local filter
 
 local function stop_job()
-  if P.job then
-    pcall(P.job.kill, P.job, 15)
-    P.job = nil
-  end
+  if P.job then pcall(P.job.kill, P.job, 15) P.job = nil end
   P.generation = P.generation + 1
 end
 
@@ -1049,20 +934,14 @@ filter = function(force)
   local wanted, text = P.root, raw
   if M.sources[P.root] and M.sources[P.root].smart then
     local mode = prefixes[raw:sub(1, 1)]
-    if mode then
-      text = raw:sub(2)
-      wanted = mode
-    end
+    if mode then text = raw:sub(2) wanted = mode end
     if wanted == 'line' then
       P.line = tonumber(text)
       stop_job()
       P.source_name, P.items, P.shown, P.filtered = 'line', {}, {}, nil
       if P.line then
-        P.items = { {
-          text = 'Go to line ' .. P.line,
-          buf = P.ctx.buf,
-          lnum = math.max(1, math.min(P.line, api.nvim_buf_line_count(P.ctx.buf)))
-        } }
+        P.items = { { text = 'Go to line ' .. P.line, buf = P.ctx.buf,
+          lnum = math.max(1, math.min(P.line, api.nvim_buf_line_count(P.ctx.buf))) } }
         P.shown = { { item = P.items[1] } }
       end
       return draw_list()
@@ -1130,14 +1009,7 @@ local function open_item(item, how, ctx)
   end
   local win = valid(ctx.win) and U.is_edit_win(ctx.win) and ctx.win or U.edit_win()
   api.nvim_set_current_win(win)
-  if how == 'split' then
-    vim.cmd('split')
-  elseif how == 'vsplit' then
-    vim.cmd('vsplit')
-  elseif how == 'tab' then
-    vim.cmd(
-      'tab split')
-  end
+  if how == 'split' then vim.cmd('split') elseif how == 'vsplit' then vim.cmd('vsplit') elseif how == 'tab' then vim.cmd('tab split') end
   vim.cmd("normal! m'")
   if item.buf and api.nvim_buf_is_valid(item.buf) then
     vim.bo[item.buf].buflisted = true
@@ -1182,10 +1054,7 @@ local function save_history()
   if not histories or not next(histories) then return end
   vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
   local fd = io.open(fs.joinpath(vim.fn.stdpath('data'), 'epick_history.json'), 'w')
-  if fd then
-    fd:write(vim.json.encode(histories))
-    fd:close()
-  end
+  if fd then fd:write(vim.json.encode(histories)) fd:close() end
 end
 
 local function marked_items()
@@ -1235,13 +1104,8 @@ local function to_quickfix()
   local list = {}
   for _, it in ipairs(chosen) do
     if it.file or it.buf then
-      list[#list + 1] = {
-        filename = it.file,
-        bufnr = not it.file and it.buf or nil,
-        lnum = it.lnum or 1,
-        col = it.col or 1,
-        text = it.text
-      }
+      list[#list + 1] = { filename = it.file, bufnr = not it.file and it.buf or nil, lnum = it.lnum or 1,
+        col = it.col or 1, text = it.text }
     end
   end
   close(false)
@@ -1285,13 +1149,8 @@ local function quickfix(items)
   local list = {}
   for _, it in ipairs(items) do
     if it.file or it.buf then
-      list[#list + 1] = {
-        filename = it.file,
-        bufnr = not it.file and it.buf or nil,
-        lnum = it.lnum or 1,
-        col = it.col or 1,
-        text = it.text
-      }
+      list[#list + 1] = { filename = it.file, bufnr = not it.file and it.buf or nil, lnum = it.lnum or 1,
+        col = it.col or 1, text = it.text }
     end
   end
   if #list == 0 then return notify('nothing here can go to quickfix') end
@@ -1323,7 +1182,7 @@ function M.stream(source, ctx)
       if it.file and not seen[it.file] and uv.fs_stat(it.file) then
         seen[it.file] = true
         it.boost = M.frecency(it.file) * 3 + (it.buf and 30 or 0) + (fs.dirname(it.file) == here and 10 or 0)
-            + (vim.startswith(it.file, ctx.cwd .. '/') and 15 or -15)
+          + (vim.startswith(it.file, ctx.cwd .. '/') and 15 or -15)
         head[#head + 1] = it
       end
     end
@@ -1360,8 +1219,7 @@ function M.act(action, items, s)
   -- ":42" in smart mode goes to that line of the current buffer
   local goto_line = source.smart and tonumber(s.query:match('^:(%d+)$'))
   if goto_line then
-    return open_item({ buf = ctx.buf, lnum = math.max(1, math.min(goto_line, api.nvim_buf_line_count(ctx.buf))) }, 'edit',
-      ctx)
+    return open_item({ buf = ctx.buf, lnum = math.max(1, math.min(goto_line, api.nvim_buf_line_count(ctx.buf))) }, 'edit', ctx)
   end
   if not item and action == 'edit' and s.best then
     item = s.best
@@ -1371,10 +1229,7 @@ function M.act(action, items, s)
     if s.on_cancel then s.on_cancel() end
     return
   end
-  if s.line then
-    item = vim.tbl_extend('force', item, { lnum = s.line })
-    items[1] = item
-  end
+  if s.line then item = vim.tbl_extend('force', item, { lnum = s.line }) items[1] = item end
   if action == 'qf' then return quickfix(items) end
   if action == 'yank' then
     local text = table.concat(vim.tbl_map(function(i) return i.file or i.dir or i.hash or i.text end, items), '\n')
@@ -1395,8 +1250,7 @@ function M.act(action, items, s)
     if s.name ~= 'git_status' then return again() end
     for _, it in ipairs(items) do
       local _, staged = U.run({ 'git', 'diff', '--cached', '--name-only', '--', it.file }, { cwd = ctx.cwd })
-      local args = staged ~= '' and { 'git', 'reset', '-q', 'HEAD', '--', it.file } or
-          { 'git', 'add', '-A', '--', it.file }
+      local args = staged ~= '' and { 'git', 'reset', '-q', 'HEAD', '--', it.file } or { 'git', 'add', '-A', '--', it.file }
       local ok, _, err = U.run(args, { cwd = ctx.cwd })
       if not ok then notify(err, 4) end
     end
@@ -1414,16 +1268,14 @@ function M._relayout()
   if not P then return end
   local boxes = layout(not P.no_preview, P.layout)
   for win, box in pairs({ [P.input_win] = boxes.input, [P.list_win] = boxes.list }) do
-    api.nvim_win_set_config(win,
-      { relative = 'editor', row = box.row, col = box.col, width = box.width, height = box.height })
+    api.nvim_win_set_config(win, { relative = 'editor', row = box.row, col = box.col, width = box.width, height = box.height })
   end
   if not boxes.preview then
     if valid(P.preview_win) then api.nvim_win_close(P.preview_win, true) end
     P.preview_win = nil
   elseif valid(P.preview_win) then
     local box = boxes.preview
-    api.nvim_win_set_config(P.preview_win,
-      { relative = 'editor', row = box.row, col = box.col, width = box.width, height = box.height })
+    api.nvim_win_set_config(P.preview_win, { relative = 'editor', row = box.row, col = box.col, width = box.width, height = box.height })
   else
     open_preview(boxes.preview)
   end
@@ -1449,35 +1301,15 @@ function M.open(name, opts)
   if engine then
     -- the smart prefixes work on the first character: ">", "@", "#", "?"
     local query = opts.query or ''
-    local mode = source.smart and
-        ({ ['>'] = 'commands', ['@'] = 'symbols', ['#'] = 'grep', ['?'] = 'help' })[query:sub(1, 1)]
+    local mode = source.smart and ({ ['>'] = 'commands', ['@'] = 'symbols', ['#'] = 'grep', ['?'] = 'help' })[query:sub(1, 1)]
     if mode then return M.open(mode, vim.tbl_extend('force', opts, { query = query:sub(2) })) end
     last = { name = name, opts = opts }
-    return engine.open({
-      host = M,
-      stream = M.stream(source, ctx),
-      source = source,
-      name = type(name) == 'string' and name or 'select',
-      ctx = ctx,
-      opts = opts,
-      query = opts.query,
-      on_cancel = opts.on_cancel,
-      command = source.live and M.shell_command(source, ctx)
-    })
+    return engine.open({ host = M, stream = M.stream(source, ctx), source = source, name = type(name) == 'string' and name or 'select', ctx = ctx,
+      opts = opts, query = opts.query, on_cancel = opts.on_cancel, command = source.live and M.shell_command(source, ctx) })
   end
   local boxes = layout(cfg.preview and not source.no_preview, cfg.layout)
-  P = {
-    ctx = ctx,
-    root = name,
-    marked = {},
-    items = {},
-    shown = {},
-    sel = 1,
-    generation = 0,
-    on_cancel = opts.on_cancel,
-    layout = cfg.layout,
-    no_preview = not cfg.preview or source.no_preview
-  }
+  P = { ctx = ctx, root = name, marked = {}, items = {}, shown = {}, sel = 1, generation = 0, on_cancel = opts.on_cancel,
+    layout = cfg.layout, no_preview = not cfg.preview or source.no_preview }
   last = { name = name, opts = opts }
   P.input_buf, P.list_buf = api.nvim_create_buf(false, true), api.nvim_create_buf(false, true)
   vim.bo[P.input_buf].bufhidden, vim.bo[P.list_buf].bufhidden = 'wipe', 'wipe'
@@ -1504,10 +1336,7 @@ function M.open(name, opts)
     local text = query()
     load(P.source_name ~= 'custom' and P.source_name or P.source)
     P.live_query, P.filtered = nil, nil
-    if P.source.live then
-      set_query(text)
-      filter(true)
-    end
+    if P.source.live then set_query(text) filter(true) end
   end
   map('<M-p>', function()
     P.no_preview = not P.no_preview
@@ -1519,10 +1348,7 @@ function M.open(name, opts)
     P.layout = layouts[i % #layouts + 1]
     M._relayout()
   end)
-  local function show_help()
-    P.help = not P.help
-    update_preview()
-  end
+  local function show_help() P.help = not P.help update_preview() end
   map('<C-/>', show_help)
   map('<C-_>', show_help)
   map('<C-a>', function()
@@ -1566,12 +1392,7 @@ function M.open(name, opts)
     if vim.bo[it.buf].modified then return notify('buffer has unsaved changes', 3) end
     for _, w in ipairs(vim.fn.win_findbuf(it.buf)) do api.nvim_win_set_buf(w, api.nvim_create_buf(true, false)) end
     pcall(api.nvim_buf_delete, it.buf, {})
-    for i, x in ipairs(P.items) do
-      if x == it then
-        table.remove(P.items, i)
-        break
-      end
-    end
+    for i, x in ipairs(P.items) do if x == it then table.remove(P.items, i) break end end
     P.filtered = nil
     filter(true)
   end)
@@ -1579,8 +1400,7 @@ function M.open(name, opts)
     local it = current()
     if P.source_name ~= 'git_status' or not it then return end
     local _, staged = U.run({ 'git', 'diff', '--cached', '--name-only', '--', it.file }, { cwd = ctx.cwd })
-    local args = staged ~= '' and { 'git', 'reset', '-q', 'HEAD', '--', it.file } or
-        { 'git', 'add', '-A', '--', it.file }
+    local args = staged ~= '' and { 'git', 'reset', '-q', 'HEAD', '--', it.file } or { 'git', 'add', '-A', '--', it.file }
     local ok, _, err = U.run(args, { cwd = ctx.cwd })
     if not ok then return notify(err, 4) end
     notify((staged ~= '' and 'unstaged ' or 'staged ') .. it.text)
@@ -1591,12 +1411,8 @@ function M.open(name, opts)
     if not (P and P.source.live) or #P.items == 0 then return end
     -- freeze the search results and fuzzy filter them
     local items, ctx_pattern = P.items, ctx.pattern
-    local source = {
-      title = 'Refine',
-      preview = P.source.preview,
-      confirm = P.source.confirm,
-      get = function(_, done) done(items) end
-    }
+    local source = { title = 'Refine', preview = P.source.preview, confirm = P.source.confirm,
+      get = function(_, done) done(items) end }
     P.root = source
     api.nvim_win_set_config(P.input_win, { title = ' Refine: ' .. (ctx_pattern or '') .. ' ', title_pos = 'center' })
     load(source)
@@ -1626,10 +1442,7 @@ function M.open(name, opts)
     draw_list()
     move(1)
   end)
-  map('<C-q>', function()
-    filter()
-    to_quickfix()
-  end)
+  map('<C-q>', function() filter() to_quickfix() end)
   for lhs, key in pairs({ ['<C-d>'] = '<C-d>', ['<C-u>'] = '<C-u>' }) do
     map(lhs, function()
       if P and valid(P.preview_win) then
@@ -1642,15 +1455,11 @@ function M.open(name, opts)
   U.map('n', '<Esc>', function() close(true) end, { buffer = buf })
   U.map('n', 'q', function() close(true) end, { buffer = buf })
   api.nvim_create_autocmd({ 'TextChangedI', 'TextChanged' }, { buffer = buf, callback = function() filter() end })
-  api.nvim_create_autocmd('BufLeave', {
-    buffer = buf,
-    once = true,
-    callback = function()
-      vim.schedule(function()
-        if P and P.input_buf == buf then close(true) end
-      end)
-    end
-  })
+  api.nvim_create_autocmd('BufLeave', { buffer = buf, once = true, callback = function()
+    vim.schedule(function()
+      if P and P.input_buf == buf then close(true) end
+    end)
+  end })
   load(name)
   if source.live or P.loading then filter(true) end
   vim.cmd('startinsert!')
@@ -1695,31 +1504,24 @@ function M.setup(opts)
   local image = require('epack.image')
   image.config = vim.tbl_extend('force', image.config, cfg.image)
   local group = api.nvim_create_augroup('epick', { clear = true })
-  api.nvim_create_autocmd('BufReadPost', {
-    group = group,
-    callback = function(ev)
-      local name = api.nvim_buf_get_name(ev.buf)
-      if vim.bo[ev.buf].buftype == '' and name ~= '' then M.visit(fs.normalize(name)) end
-    end
-  })
-  api.nvim_create_autocmd('VimLeavePre', {
-    group = group,
-    callback = function()
-      save_frecency()
-      M._save_history()
-    end
-  })
-  api.nvim_create_autocmd('VimResized', {
-    group = group,
-    callback = function()
-      M._relayout()
-      if package.loaded['epack.skim'] then require('epack.skim')._relayout() end
-    end
-  })
+  api.nvim_create_autocmd('BufReadPost', { group = group, callback = function(ev)
+    local name = api.nvim_buf_get_name(ev.buf)
+    if vim.bo[ev.buf].buftype == '' and name ~= '' then M.visit(fs.normalize(name)) end
+  end })
+  api.nvim_create_autocmd('VimLeavePre', { group = group, callback = function() save_frecency() M._save_history() end })
+  api.nvim_create_autocmd('VimResized', { group = group, callback = function()
+    M._relayout()
+    if package.loaded['epack.skim'] then require('epack.skim')._relayout() end
+  end })
   for name, lhs in pairs(cfg.keys) do
     local run = name == 'resume' and M.resume
-        or name == 'word' and function() M.open('grep', { query = vim.fn.expand('<cword>') }) end
-        or function() M.open(name) end
+      -- "1z=" still takes the first suggestion, as in plain Vim
+      or name == 'spell' and function()
+        if vim.v.count > 0 then return vim.cmd('normal! ' .. vim.v.count .. 'z=') end
+        M.open('spell')
+      end
+      or name == 'word' and function() M.open('grep', { query = vim.fn.expand('<cword>') }) end
+      or function() M.open(name) end
     U.map('n', lhs, run, { desc = 'Epick: ' .. name:gsub('_', ' ') })
   end
   if cfg.ui_select then vim.ui.select = M.select end
@@ -1729,13 +1531,10 @@ function M.setup(opts)
     if name == 'resume' then return M.resume() end
     if name ~= '' and not M.sources[name] and uv.fs_stat(vim.fn.expand(name)) then name, dir = 'files', a.args end
     M.open(name ~= '' and name or 'smart', { cwd = dir ~= '' and dir or nil })
-  end, {
-    nargs = '*',
-    complete = function(lead, line)
-      if line:match('^%s*%S+%s+%S+%s') then return vim.fn.getcompletion(lead, 'dir') end
-      return vim.tbl_filter(function(n) return vim.startswith(n, lead) end, vim.tbl_keys(M.sources))
-    end
-  })
+  end, { nargs = '*', complete = function(lead, line)
+    if line:match('^%s*%S+%s+%S+%s') then return vim.fn.getcompletion(lead, 'dir') end
+    return vim.tbl_filter(function(n) return vim.startswith(n, lead) end, vim.tbl_keys(M.sources))
+  end })
 end
 
 return M

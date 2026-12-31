@@ -4,15 +4,13 @@ local api = vim.api
 local M = {}
 
 local defaults = {
-  pairs = true,
-  surround = true,
-  move = true,
+  pairs = true, surround = true, move = true,
   trim_on_save = false,
   disabled_filetypes = { 'etree', 'egit' },
   tags = { 'html', 'xml', 'javascriptreact', 'typescriptreact', 'vue', 'svelte', 'php' }, -- close <tag> on >
-  fast_wrap = '<M-e>',                                                                    -- move the closing character past the next word or group
+  fast_wrap = '<M-e>',  -- move the closing character past the next word or group
   no_single_quote = { 'rust', 'lisp', 'scheme', 'racket', 'clojure', 'fennel', 'janet', 'text', 'markdown', 'tex' },
-  no_backtick = { 'lisp', 'scheme', 'racket', 'clojure', 'janet' },                       -- quasiquote, not a pair
+  no_backtick = { 'lisp', 'scheme', 'racket', 'clojure', 'janet' }, -- quasiquote, not a pair
   keys = { add = 'gsa', delete = 'gsd', replace = 'gsr' },
 }
 local cfg
@@ -24,7 +22,7 @@ local LEFT, RIGHT = '<C-g>U<Left>', '<C-g>U<Right>'
 
 local function active()
   return vim.bo.buftype == '' and not vim.b.eedit_disable
-      and not vim.list_contains(cfg.disabled_filetypes, vim.bo.filetype)
+    and not vim.list_contains(cfg.disabled_filetypes, vim.bo.filetype)
 end
 
 local function around()
@@ -81,7 +79,7 @@ end
 
 function M.on_quote(q)
   if not active() or (q == "'" and vim.list_contains(cfg.no_single_quote, vim.bo.filetype))
-      or (q == '`' and vim.list_contains(cfg.no_backtick, vim.bo.filetype)) then
+    or (q == '`' and vim.list_contains(cfg.no_backtick, vim.bo.filetype)) then
     return q
   end
   local before, after = around()
@@ -94,7 +92,7 @@ function M.on_quote(q)
   if before:match('[%w_\\\128-\255]$') or before:sub(-1) == q or after:match('^[%w_\128-\255]') then
     -- string prefixes such as f"..." or r"..." still pair
     if not (vim.bo.filetype == 'python' and before:match('^[fFrRbBuU]$') or vim.bo.filetype == 'python' and before:match('[^%w_][fFrRbBuU]$'))
-        or after:match('^[%w_]') then
+      or after:match('^[%w_]') then
       return q
     end
   end
@@ -131,21 +129,8 @@ function M.space()
   return ' '
 end
 
-local void_tags = {
-  area = true,
-  base = true,
-  br = true,
-  col = true,
-  embed = true,
-  hr = true,
-  img = true,
-  input = true,
-  link = true,
-  meta = true,
-  source = true,
-  track = true,
-  wbr = true
-}
+local void_tags = { area = true, base = true, br = true, col = true, embed = true, hr = true, img = true, input = true,
+  link = true, meta = true, source = true, track = true, wbr = true }
 
 --- Typing > after <div adds </div>.
 function M.on_tag()
@@ -153,12 +138,11 @@ function M.on_tag()
   local before, after = around()
   local name, attrs = before:match('<([%a][%w%.%-:]*)([^<>]*)$')
   if not name or attrs:sub(-1) == '/' or attrs:sub(-1) == '=' or void_tags[name:lower()]
-      or vim.startswith(after, '</' .. name) then
+    or vim.startswith(after, '</' .. name) then
     return '>'
   end
   -- in code, a generic such as <T> is not a tag
-  if vim.bo.filetype:match('react$') and attrs == '' and before:match('[%w_%)%]]<' .. vim.pesc(name) .. '$') then return
-    '>' end
+  if vim.bo.filetype:match('react$') and attrs == '' and before:match('[%w_%)%]]<' .. vim.pesc(name) .. '$') then return '>' end
   return '></' .. name .. '>' .. LEFT:rep(#name + 3)
 end
 
@@ -173,8 +157,7 @@ function M.fast_wrap()
   local body = rest:sub(skip + 1)
   local quoted = body:match('^"[^"]*"') or body:match("^'[^']*'")
   local word = quoted or body:match('^[%w_%.:%->]+') or ''
-  local group = body:sub(#word + 1):match('^%b()') or body:sub(#word + 1):match('^%b[]') or
-  body:sub(#word + 1):match('^%b{}')
+  local group = body:sub(#word + 1):match('^%b()') or body:sub(#word + 1):match('^%b[]') or body:sub(#word + 1):match('^%b{}')
   local take = skip + #word + (group and #group or 0)
   if take == skip then take = #rest end
   if take == 0 then return end
@@ -339,10 +322,7 @@ end
 
 function M.move(step, visual)
   local a, b = vim.fn.line('.'), vim.fn.line('.')
-  if visual then
-    a, b = visual_range()
-    api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
-  end
+  if visual then a, b = visual_range() api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false) end
   local count = vim.v.count1
   local dest = step > 0 and math.min(b + count, vim.fn.line('$')) or math.max(a - count - 1, 0)
   if (step > 0 and b == vim.fn.line('$')) or (step < 0 and a == 1) then
@@ -363,10 +343,7 @@ end
 
 function M.duplicate(visual)
   local a, b = vim.fn.line('.'), vim.fn.line('.')
-  if visual then
-    a, b = visual_range()
-    api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
-  end
+  if visual then a, b = visual_range() api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false) end
   local col = api.nvim_win_get_cursor(0)[2]
   api.nvim_buf_set_lines(0, b, b, false, api.nvim_buf_get_lines(0, a - 1, b, false))
   api.nvim_win_set_cursor(0, { b + 1, col })

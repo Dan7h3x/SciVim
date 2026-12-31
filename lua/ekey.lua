@@ -16,47 +16,47 @@ end
 -- { group, mode, lhs, rhs, description, extra }
 local function maps()
   return {
-    { 'Move',    { 'n', 'x' }, 'j',              expr_move('j'),                 'down (wrapped lines)',    { expr = true } },
-    { 'Move',    { 'n', 'x' }, 'k',              expr_move('k'),                 'up (wrapped lines)',      { expr = true } },
-    { 'Move',    'n',          '<C-d>',          '<C-d>zz',                      'half page down, centered' },
-    { 'Move',    'n',          '<C-u>',          '<C-u>zz',                      'half page up, centered' },
-    { 'Move',    'n',          'n',              "'Nn'[v:searchforward] . 'zv'", 'next match',              { expr = true } },
-    { 'Move',    'n',          'N',              "'nN'[v:searchforward] . 'zv'", 'previous match',          { expr = true } },
-    { 'Windows', 'n',          '<C-h>',          '<C-w>h',                       'window left' },
-    { 'Windows', 'n',          '<C-j>',          '<C-w>j',                       'window down' },
-    { 'Windows', 'n',          '<C-k>',          '<C-w>k',                       'window up' },
-    { 'Windows', 'n',          '<C-l>',          '<C-w>l',                       'window right' },
-    { 'Windows', 'n',          '<C-Up>',         '<cmd>resize +2<cr>',           'taller' },
-    { 'Windows', 'n',          '<C-Down>',       '<cmd>resize -2<cr>',           'shorter' },
-    { 'Windows', 'n',          '<C-Left>',       '<cmd>vertical resize -4<cr>',  'narrower' },
-    { 'Windows', 'n',          '<C-Right>',      '<cmd>vertical resize +4<cr>',  'wider' },
-    { 'Windows', 'n',          '<leader>-',      '<cmd>split<cr>',               'split below' },
-    { 'Windows', 'n',          '<leader>|',      '<cmd>vsplit<cr>',              'split right' },
-    { 'Tabs',    'n',          '<leader><Tab>n', '<cmd>tabnew<cr>',              'new tab' },
-    { 'Tabs',    'n',          '<leader><Tab>d', '<cmd>tabclose<cr>',            'close tab' },
-    { 'Tabs',    'n',          '<leader><Tab>]', '<cmd>tabnext<cr>',             'next tab' },
-    { 'Tabs',    'n',          '<leader><Tab>[', '<cmd>tabprevious<cr>',         'previous tab' },
+    { 'Move', { 'n', 'x' }, 'j', expr_move('j'), 'down (wrapped lines)', { expr = true } },
+    { 'Move', { 'n', 'x' }, 'k', expr_move('k'), 'up (wrapped lines)', { expr = true } },
+    { 'Move', 'n', '<C-d>', '<C-d>zz', 'half page down, centered' },
+    { 'Move', 'n', '<C-u>', '<C-u>zz', 'half page up, centered' },
+    { 'Move', 'n', 'n', "'Nn'[v:searchforward] . 'zv'", 'next match', { expr = true } },
+    { 'Move', 'n', 'N', "'nN'[v:searchforward] . 'zv'", 'previous match', { expr = true } },
+    { 'Windows', 'n', '<C-h>', '<C-w>h', 'window left' },
+    { 'Windows', 'n', '<C-j>', '<C-w>j', 'window down' },
+    { 'Windows', 'n', '<C-k>', '<C-w>k', 'window up' },
+    { 'Windows', 'n', '<C-l>', '<C-w>l', 'window right' },
+    { 'Windows', 'n', '<C-Up>', '<cmd>resize +2<cr>', 'taller' },
+    { 'Windows', 'n', '<C-Down>', '<cmd>resize -2<cr>', 'shorter' },
+    { 'Windows', 'n', '<C-Left>', '<cmd>vertical resize -4<cr>', 'narrower' },
+    { 'Windows', 'n', '<C-Right>', '<cmd>vertical resize +4<cr>', 'wider' },
+    { 'Windows', 'n', '<leader>-', '<cmd>split<cr>', 'split below' },
+    { 'Windows', 'n', '<leader>|', '<cmd>vsplit<cr>', 'split right' },
+    { 'Tabs', 'n', '<leader><Tab>n', '<cmd>tabnew<cr>', 'new tab' },
+    { 'Tabs', 'n', '<leader><Tab>d', '<cmd>tabclose<cr>', 'close tab' },
+    { 'Tabs', 'n', '<leader><Tab>]', '<cmd>tabnext<cr>', 'next tab' },
+    { 'Tabs', 'n', '<leader><Tab>[', '<cmd>tabprevious<cr>', 'previous tab' },
     { 'Edit', 'n', '<Esc>', function()
       vim.cmd.nohlsearch()
       local ok, popups = pcall(require, 'epack.popups')
       if ok then popups.close() end
     end, 'clear highlight and popups' },
-    { 'Edit',      'x',          '<',          '<gv',                                                                 'outdent, keep selection' },
-    { 'Edit',      'x',          '>',          '>gv',                                                                 'indent, keep selection' },
-    { 'Edit',      'x',          'p',          'P',                                                                   'paste without losing the register' },
-    { 'Edit',      'n',          '<leader>V',  'ggVG',                                                                'select everything' },
-    { 'Edit',      'n',          '<leader>r',  ':%s/\\<<C-r><C-w>\\>//gI<Left><Left><Left>',                          'replace word under cursor',        { silent = false } },
-    { 'Clipboard', { 'n', 'x' }, '<leader>y',  '"+y',                                                                 'yank to system clipboard' },
-    { 'Clipboard', 'n',          '<leader>Y',  '"+y$',                                                                'yank line end to system clipboard' },
-    { 'Clipboard', { 'n', 'x' }, '<leader>p',  '"+p',                                                                 'paste from system clipboard' },
-    { 'File',      { 'n', 'x' }, '<C-s>',      '<cmd>update<cr>',                                                     'save' },
-    { 'File',      'n',          '<leader>w',  '<cmd>update<cr>',                                                     'save' },
-    { 'File',      'n',          '<leader>X',  '<cmd>confirm qa<cr>',                                                 'quit Neovim' },
-    { 'File',      'n',          '<leader>cd', '<cmd>tcd %:p:h<bar>pwd<cr>',                                          'folder of this file' },
-    { 'Toggle',    'n',          '<leader>uw', toggle('wrap'),                                                        'wrap' },
-    { 'Toggle',    'n',          '<leader>us', toggle('spell'),                                                       'spelling' },
-    { 'Toggle',    'n',          '<leader>ul', toggle('relativenumber'),                                              'relative numbers' },
-    { 'Toggle',    'n',          '<leader>ud', function() vim.diagnostic.enable(not vim.diagnostic.is_enabled()) end, 'diagnostics' },
+    { 'Edit', 'x', '<', '<gv', 'outdent, keep selection' },
+    { 'Edit', 'x', '>', '>gv', 'indent, keep selection' },
+    { 'Edit', 'x', 'p', 'P', 'paste without losing the register' },
+    { 'Edit', 'n', '<leader>V', 'ggVG', 'select everything' },
+    { 'Edit', 'n', '<leader>r', ':%s/\\<<C-r><C-w>\\>//gI<Left><Left><Left>', 'replace word under cursor', { silent = false } },
+    { 'Clipboard', { 'n', 'x' }, '<leader>y', '"+y', 'yank to system clipboard' },
+    { 'Clipboard', 'n', '<leader>Y', '"+y$', 'yank line end to system clipboard' },
+    { 'Clipboard', { 'n', 'x' }, '<leader>p', '"+p', 'paste from system clipboard' },
+    { 'File', { 'n', 'x' }, '<C-s>', '<cmd>update<cr>', 'save' },
+    { 'File', 'n', '<leader>w', '<cmd>update<cr>', 'save' },
+    { 'File', 'n', '<leader>X', '<cmd>confirm qa<cr>', 'quit Neovim' },
+    { 'File', 'n', '<leader>cd', '<cmd>tcd %:p:h<bar>pwd<cr>', 'folder of this file' },
+    { 'Toggle', 'n', '<leader>uw', toggle('wrap'), 'wrap' },
+    { 'Toggle', 'n', '<leader>us', toggle('spell'), 'spelling' },
+    { 'Toggle', 'n', '<leader>ul', toggle('relativenumber'), 'relative numbers' },
+    { 'Toggle', 'n', '<leader>ud', function() vim.diagnostic.enable(not vim.diagnostic.is_enabled()) end, 'diagnostics' },
   }
 end
 
@@ -64,7 +64,7 @@ end
 local function free(mode, lhs)
   local m = vim.fn.maparg(lhs, mode, false, true)
   return vim.tbl_isempty(m) or m.buffer == 1 or (m.desc or ''):match('^:help ') ~= nil
-      or (m.desc or ''):match('^Ekey: ') ~= nil
+    or (m.desc or ''):match('^Ekey: ') ~= nil
 end
 
 function M.show()

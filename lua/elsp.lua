@@ -7,10 +7,10 @@ local presets = require('epack.servers')
 local preset_keys = { 'group', 'rank', 'optional', 'detect' }
 
 local defaults = {
-  servers = {},          -- name = {} to override/add, name = false to disable
-  auto_detect = true,    -- enable every preset whose executable is on $PATH
-  prefer = {},           -- pick among alternatives: { python = 'ty', typescript = 'vtsls' }
-  completion = true,     -- builtin LSP completion with autotrigger
+  servers = {},       -- name = {} to override/add, name = false to disable
+  auto_detect = true, -- enable every preset whose executable is on $PATH
+  prefer = {},        -- pick among alternatives: { python = 'ty', typescript = 'vtsls' }
+  completion = true,  -- builtin LSP completion with autotrigger
   inlay_hints = true,
   codelens = false,
   document_highlight = true,
@@ -21,13 +21,17 @@ local defaults = {
   format_on_save = false, -- true, or a list of filetypes
   progress = true,
   diagnostics = {
-    severity_sort = true, update_in_insert = false, underline = true,
+    severity_sort = true,
+    update_in_insert = false,
+    underline = true,
     virtual_text = { spacing = 2, source = 'if_many' },
     float = { source = true }, -- border follows 'winborder'
     signs = {},
-    jump = { on_jump = function(d, bufnr)
-      if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
-    end },
+    jump = {
+      on_jump = function(d, bufnr)
+        if d then vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false }) end
+      end
+    },
   },
   capabilities = {},
   on_attach = nil,
@@ -63,7 +67,8 @@ local function keymaps(client, buf)
   map('textDocument/references', '<leader>lr', b.references, 'references')
   map('textDocument/rename', '<leader>ln', b.rename, 'rename')
   map('textDocument/codeAction', '<leader>la', b.code_action, 'code action', { 'n', 'x' })
-  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format', { 'n', 'x' })
+  map('textDocument/formatting', '<leader>lf', function() b.format({ bufnr = buf, async = true }) end, 'format',
+    { 'n', 'x' })
   map('textDocument/signatureHelp', '<leader>lk', b.signature_help, 'signature help')
   map('workspace/symbol', '<leader>ls', b.workspace_symbol, 'workspace symbols')
   map('textDocument/documentSymbol', '<leader>lo', b.document_symbol, 'document symbols')
@@ -77,8 +82,10 @@ local function keymaps(client, buf)
   map(nil, '<leader>lQ', vim.diagnostic.setloclist, 'buffer diagnostics')
   map(nil, '<leader>lv', function()
     local c = vim.diagnostic.config()
-    vim.diagnostic.config({ virtual_lines = not c.virtual_lines,
-      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false })
+    vim.diagnostic.config({
+      virtual_lines = not c.virtual_lines,
+      virtual_text = c.virtual_lines and cfg.diagnostics.virtual_text or false
+    })
   end, 'toggle virtual lines')
   map('textDocument/inlayHint', '<leader>lI', function()
     vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
@@ -144,8 +151,11 @@ local function progress(ev)
   local done = value.kind == 'end'
   pcall(api.nvim_echo, { { value.message or (done and 'done' or value.title or '') } }, false, {
     id = ('elsp.%d.%s'):format(client.id, tostring(ev.data.params.token)),
-    kind = 'progress', source = 'elsp', title = client.name,
-    status = done and 'success' or 'running', percent = value.percentage,
+    kind = 'progress',
+    source = 'elsp',
+    title = client.name,
+    status = done and 'success' or 'running',
+    percent = value.percentage,
   })
 end
 
@@ -171,7 +181,8 @@ end
 --- The preset (or effective) configuration of a server, as Lua text.
 function M.show(name)
   if not presets[name] and not vim.lsp.config[name] then return U.notify('unknown server: ' .. tostring(name), 3, 'Elsp') end
-  local conf = vim.deepcopy(vim.tbl_contains(M.enabled, name) and vim.lsp.config[name] or presets[name] or vim.lsp.config[name])
+  local conf = vim.deepcopy(vim.tbl_contains(M.enabled, name) and vim.lsp.config[name] or presets[name] or
+  vim.lsp.config[name])
   conf.capabilities, conf.on_attach, conf.detect = nil, nil, nil
   local lines = vim.split("vim.lsp.config('" .. name .. "', " .. vim.inspect(conf) .. ')', '\n')
   local buf = U.float(lines, { title = name, width = 100, height = 30 })
@@ -210,7 +221,7 @@ function M.setup(opts)
     local user = type(cfg.servers[name]) == 'table' and cfg.servers[name] or {}
     local preset = presets[name] or {}
     local cmd = user.cmd or (preset.detect and preset.detect()) or preset.cmd
-      or (vim.lsp.config[name] or {}).cmd
+        or (vim.lsp.config[name] or {}).cmd
     if type(cmd) == 'function' or (cmd and vim.fn.executable(cmd[1]) == 1) then return cmd end
   end
 
@@ -222,7 +233,8 @@ function M.setup(opts)
     if cmd and p and p.group and not explicit[name] then
       local group, best = p.group, winners[p.group]
       local preferred = cfg.prefer[group]
-      if name == preferred or (not best or (best ~= preferred and p.rank < presets[best].rank)) then winners[group] = name end
+      if name == preferred or (not best or (best ~= preferred and p.rank < presets[best].rank)) then winners[group] =
+        name end
     end
   end
   local chosen = {} -- groups where you named a server yourself
@@ -233,7 +245,7 @@ function M.setup(opts)
   for name in pairs(names) do
     local p = presets[name]
     local lost = p and p.group and not explicit[name]
-      and (chosen[p.group] or (winners[p.group] ~= nil and winners[p.group] ~= name))
+        and (chosen[p.group] or (winners[p.group] ~= nil and winners[p.group] ~= name))
     if not lost then
       local user = type(cfg.servers[name]) == 'table' and cfg.servers[name] or {}
       local conf = vim.deepcopy(p or {})
@@ -254,11 +266,14 @@ function M.setup(opts)
 
   local group = api.nvim_create_augroup('elsp', { clear = true })
   api.nvim_create_autocmd('LspAttach', { group = group, callback = on_attach })
-  api.nvim_create_autocmd('BufWritePre', { group = group, callback = function(ev)
-    if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
-      vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
+  api.nvim_create_autocmd('BufWritePre', {
+    group = group,
+    callback = function(ev)
+      if want_format(ev.buf) and #vim.lsp.get_clients({ bufnr = ev.buf, method = 'textDocument/formatting' }) > 0 then
+        vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
+      end
     end
-  end })
+  })
   if cfg.progress then api.nvim_create_autocmd('LspProgress', { group = group, callback = progress }) end
 
   api.nvim_create_user_command('Elsp', function(a)
@@ -268,10 +283,13 @@ function M.setup(opts)
     elseif a.args == 'presets' then
       local names = vim.tbl_keys(presets)
       table.sort(names)
-      vim.ui.select(names, { prompt = 'Server settings', format_item = function(n)
-        local mark = vim.tbl_contains(M.enabled, n) and '● ' or '○ '
-        return mark .. n .. '  (' .. table.concat(presets[n].filetypes, ' ') .. ')'
-      end }, function(n) if n then M.show(n) end end)
+      vim.ui.select(names, {
+        prompt = 'Server settings',
+        format_item = function(n)
+          local mark = vim.tbl_contains(M.enabled, n) and '● ' or '○ '
+          return mark .. n .. '  (' .. table.concat(presets[n].filetypes, ' ') .. ')'
+        end
+      }, function(n) if n then M.show(n) end end)
     elseif a.args == 'restart' then
       local clients = vim.lsp.get_clients({ bufnr = 0 })
       for _, c in ipairs(clients) do
@@ -285,14 +303,17 @@ function M.setup(opts)
     else
       M.info()
     end
-  end, { nargs = '*', complete = function(_, line)
-    if line:match('settings%s') then
-      local names = vim.tbl_keys(presets)
-      table.sort(names)
-      return names
+  end, {
+    nargs = '*',
+    complete = function(_, line)
+      if line:match('settings%s') then
+        local names = vim.tbl_keys(presets)
+        table.sort(names)
+        return names
+      end
+      return { 'info', 'restart', 'log', 'presets', 'settings' }
     end
-    return { 'info', 'restart', 'log', 'presets', 'settings' }
-  end })
+  })
 end
 
 return M

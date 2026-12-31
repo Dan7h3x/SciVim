@@ -15,8 +15,7 @@ local function load_all()
   return ok and type(data) == 'table' and data or {}
 end
 
-local function project() return fs.normalize(U.root(0,
-    { '.git', 'Cargo.toml', 'package.json', 'go.mod', 'pyproject.toml' })) end
+local function project() return fs.normalize(U.root(0, { '.git', 'Cargo.toml', 'package.json', 'go.mod', 'pyproject.toml' })) end
 
 --- Marks of the current project: list of { path, row, col }.
 function M.list(root) return load_all()[root or project()] or {} end
@@ -26,10 +25,7 @@ local function store(list, root)
   all[root or project()] = #list > 0 and list or nil
   vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
   local fd = io.open(file(), 'w')
-  if fd then
-    fd:write(vim.json.encode(next(all) and all or vim.empty_dict()))
-    fd:close()
-  end
+  if fd then fd:write(vim.json.encode(next(all) and all or vim.empty_dict())) fd:close() end
 end
 
 local function current()
@@ -86,7 +82,7 @@ function M.menu()
       local name = vim.trim(line)
       if name ~= '' then
         out[#out + 1] = by_name[name]
-            or { path = fs.normalize(name:sub(1, 1) == '/' and name or fs.joinpath(root, name)), row = 1, col = 0 }
+          or { path = fs.normalize(name:sub(1, 1) == '/' and name or fs.joinpath(root, name)), row = 1, col = 0 }
       end
     end
     store(out, root)
@@ -111,21 +107,17 @@ function M.setup(opts)
     U.map('n', '<leader>j' .. i, function() M.jump(i) end, { desc = 'Emarks: file ' .. i })
   end
   -- remember where you were in a marked file
-  api.nvim_create_autocmd('BufLeave',
-    {
-      group = api.nvim_create_augroup('emarks', { clear = true }),
-      callback = function()
-        local mark = current()
-        if not mark or not uv.fs_stat(file()) then return end
-        local list = M.list()
-        for i, m in ipairs(list) do
-          if m.path == mark.path and (m.row ~= mark.row or m.col ~= mark.col) then
-            list[i] = mark
-            return store(list)
-          end
-        end
+  api.nvim_create_autocmd('BufLeave', { group = api.nvim_create_augroup('emarks', { clear = true }), callback = function()
+    local mark = current()
+    if not mark or not uv.fs_stat(file()) then return end
+    local list = M.list()
+    for i, m in ipairs(list) do
+      if m.path == mark.path and (m.row ~= mark.row or m.col ~= mark.col) then
+        list[i] = mark
+        return store(list)
       end
-    })
+    end
+  end })
   api.nvim_create_user_command('Emarks', function(a)
     if a.args == 'add' then M.add() else M.menu() end
   end, { nargs = '?', complete = function() return { 'add', 'menu' } end })

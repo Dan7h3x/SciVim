@@ -14,8 +14,8 @@ local defaults = {
     '██║ ╚████║ ╚████╔╝ ██║██║ ╚═╝ ██║',
     '╚═╝  ╚═══╝  ╚═══╝  ╚═╝╚═╝     ╚═╝',
   },
-  recent = 5,
-  projects = 5,
+  recent = 4,
+  projects = 3,
   session = true, -- save a session per directory on exit
   project_markers = { '.git', 'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'Makefile' },
   keys = { open = '<leader>h' },
@@ -87,7 +87,6 @@ local function projects(recent)
 end
 
 
-
 function M.find()
   if package.loaded.epick then return require('epick').open('files') end
   api.nvim_feedkeys(':find ', 'n', false)
@@ -138,7 +137,6 @@ local function open_path(path) vim.cmd.edit(vim.fn.fnameescape(path)) end
 
 local function open_project(dir)
   vim.cmd.cd(vim.fn.fnameescape(dir))
-  cache = nil
   local ok, etree = pcall(require, 'etree')
   if ok then
     vim.cmd.enew()
@@ -159,7 +157,7 @@ local function shortcuts()
     { 's', 'Restore session', M.restore_session },
     { 'c', 'Config', function()
       vim.cmd("silent cd " .. vim.fn.stdpath("config"))
-      vim.notify("DirChanged to Config", vim.log.levels.INFO, { title = "Evim" })
+      vim.notify("Changed to Config", vim.log.levels.INFO)
     end },
     { 'u', 'Update plugins', function() vim.pack.update() end },
     { 'q', 'Quit',           function() vim.cmd('confirm qa') end },

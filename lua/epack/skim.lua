@@ -44,10 +44,7 @@ local function colors()
   }) do
     out[#out + 1] = name .. ':' .. value
   end
-  table.sort(out, function(a, b)
-    if a:find(':') and b:find(':') then return a < b end
-    return not a:find(':')
-  end)
+  table.sort(out, function(a, b) if a:find(':') and b:find(':') then return a < b end return not a:find(':') end)
   return table.concat(out, ',')
 end
 
@@ -65,10 +62,7 @@ local icon_extensions = { 'lua', 'py', 'js', 'ts', 'jsx', 'tsx', 'rs', 'go', 'c'
 --- awk program that drops the lines already listed and adds a coloured icon.
 local function write_filter(path)
   local function str(v) return '"' .. v:gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\27', '\\033') .. '"' end
-  local function icon(name)
-    local glyph, hl = U.icon(name, 'file')
-    return ansi(hl or 'EpackMuted', glyph)
-  end
+  local function icon(name) local glyph, hl = U.icon(name, 'file') return ansi(hl or 'EpackMuted', glyph) end
   local lines = { 'BEGIN { D = ' .. str(icon('file.unknownext')) }
   for _, e in ipairs(icon_extensions) do lines[#lines + 1] = '  I["' .. e .. '"] = ' .. str(icon('x.' .. e)) end
   vim.list_extend(lines, { '}', 'FILENAME == ARGV[1] { seen[$0] = 1; next }',
@@ -86,8 +80,7 @@ local function producer(s)
   local head = {}
   for _, it in ipairs(stream.head) do
     local icon = it.icon and (ansi(it.icon_hl or 'EpackMuted', it.icon) .. ' ') or ''
-    head[#head + 1] = '@' ..
-    it.file .. '\t' .. icon .. it.text .. (it.note and ('  ' .. ansi('EpackMuted', it.note)) or '')
+    head[#head + 1] = '@' .. it.file .. '\t' .. icon .. it.text .. (it.note and ('  ' .. ansi('EpackMuted', it.note)) or '')
   end
   vim.fn.writefile(head, dir .. '/head')
   vim.fn.writefile(stream.skip, dir .. '/skip')
@@ -96,7 +89,7 @@ local function producer(s)
   if stream.git then
     -- changed and new files first, then everything else
     list = 'git -c core.quotepath=false diff --name-only --relative HEAD; '
-        .. 'git -c core.quotepath=false ls-files --others --exclude-standard; ' .. list
+      .. 'git -c core.quotepath=false ls-files --others --exclude-standard; ' .. list
   end
   return ('cat %s; { %s; } 2>/dev/null | awk -f %s %s -'):format(quote(dir .. '/head'), list,
     quote(dir .. '/filter.awk'), quote(dir .. '/skip'))
@@ -114,30 +107,13 @@ end
 
 local function box_for(layout)
   local height = layout.list.row + layout.list.height - layout.input.row
-  return {
-    relative = 'editor',
-    row = layout.input.row,
-    col = layout.input.col,
-    width = layout.input.width,
-    height = math.max(5, height),
-    border = U.border,
-    style = 'minimal',
-    zindex = 60
-  }
+  return { relative = 'editor', row = layout.input.row, col = layout.input.col, width = layout.input.width,
+    height = math.max(5, height), border = U.border, style = 'minimal', zindex = 60 }
 end
 
 local function preview_box(box)
-  return {
-    relative = 'editor',
-    row = box.row,
-    col = box.col,
-    width = box.width,
-    height = box.height,
-    border = U.border,
-    style = 'minimal',
-    zindex = 60,
-    focusable = false
-  }
+  return { relative = 'editor', row = box.row, col = box.col, width = box.width, height = box.height,
+    border = U.border, style = 'minimal', zindex = 60, focusable = false }
 end
 
 local function valid(w) return w and api.nvim_win_is_valid(w) end
@@ -155,17 +131,8 @@ end
 local function draw_preview()
   local s = S
   if not s or not valid(s.preview_win) then return end
-  s.host.render_preview({
-    buf = s.preview_buf,
-    win = s.preview_win,
-    item = focused_item(),
-    source = s.source,
-    source_name = s.name,
-    ctx = s.ctx,
-    line = s.line,
-    help = s.help,
-    help_lines = s.help_lines
-  })
+  s.host.render_preview({ buf = s.preview_buf, win = s.preview_win, item = focused_item(), source = s.source,
+    source_name = s.name, ctx = s.ctx, line = s.line, help = s.help, help_lines = s.help_lines })
 end
 
 local function relayout()
@@ -256,7 +223,7 @@ local function finish(code)
   if #chosen == 0 and action == 'edit' and not s.live and name and name ~= '' then
     if s.stream then
       local ok, out = U.run({ 'sh', '-c', '{ ' .. producer(s) .. '; } | ' .. quote(s.host.config().skim.bin)
-      .. ' --filter ' .. quote(name) .. ' | head -n 1' }, { cwd = s.ctx.cwd })
+        .. ' --filter ' .. quote(name) .. ' | head -n 1' }, { cwd = s.ctx.cwd })
       local path = ok and out:match('@([^\t\n]*)')
       if path then best = s.host.path_item(path, s.ctx.cwd) end
     else
@@ -268,16 +235,8 @@ local function finish(code)
   teardown()
   vim.fn.delete(s.dir, 'rf')
   vim.schedule(function()
-    local ok, e = pcall(s.host.act, action, chosen, {
-      source = s.source,
-      name = s.name,
-      ctx = s.ctx,
-      query = typed,
-      line = s.line,
-      on_cancel = s.on_cancel,
-      opts = s.opts,
-      best = best
-    })
+    local ok, e = pcall(s.host.act, action, chosen, { source = s.source, name = s.name, ctx = s.ctx, query = typed,
+      line = s.line, on_cancel = s.on_cancel, opts = s.opts, best = best })
     if not ok then U.notify(tostring(e), 4, 'Epick') end
   end)
 end
@@ -286,21 +245,19 @@ local function start(s)
   local cfg = s.host.config()
   local dir = s.dir
   local layout = s.host.layout(not s.no_preview, s.layout)
-  local record = function(what, placeholder) return ("%s:execute-silent(printf '%%s' %s > %s)"):format(what, placeholder,
-      quote(dir .. '/' .. what)) end
+  local record = function(what, placeholder) return ("%s:execute-silent(printf '%%s' %s > %s)"):format(what, placeholder, quote(dir .. '/' .. what)) end
   local binds = {
     record('focus', '{}'), ("change:execute-silent(printf '%%s' {q} > %s)"):format(quote(dir .. '/query')),
     'enter:accept(edit)', 'ctrl-x:accept(split)', 'ctrl-v:accept(vsplit)', 'ctrl-t:accept(tab)', 'ctrl-q:accept(qf)',
     'ctrl-y:accept(yank)', 'ctrl-e:accept(create)', 'alt-h:accept(hidden)', 'alt-i:accept(ignored)',
     'alt-d:accept(delete)', 'alt-s:accept(stage)', 'double-click:accept(edit)',
-    'tab:toggle+down', 'btab:toggle+up', 'ctrl-a:toggle-all', 'ctrl-n:down', 'ctrl-p:up', 'ctrl-r:rotate-mode',
+    'tab:toggle+down', 'btab:toggle+up', 'ctrl-a:toggle-all', 'ctrl-n:down', 'ctrl-p:up', 'alt-r:rotate-mode',
     'ctrl-up:previous-history', 'ctrl-down:next-history',
   }
   if s.live then binds[#binds + 1] = 'ctrl-g:toggle-interactive' end
   local args = { quote(cfg.skim.bin), '--ansi', '--multi', '--cycle', '--layout', 'reverse', '--print-query',
     '--info', 'inline', '--color', quote(colors()), '--prompt', quote(s.title .. ' > '),
-    '--bind', quote(table.concat(binds, ',')), '--history', quote(fs.joinpath(vim.fn.stdpath('data'),
-    'epick_sk_' .. s.name)),
+    '--bind', quote(table.concat(binds, ',')), '--history', quote(fs.joinpath(vim.fn.stdpath('data'), 'epick_sk_' .. s.name)),
     '--history-size', tostring(cfg.history) }
   -- --history rebinds ctrl-n and ctrl-p, so set movement again after it
   vim.list_extend(args, { '--bind', quote('ctrl-n:down,ctrl-p:up') })
@@ -331,12 +288,9 @@ local function start(s)
   vim.bo[s.buf].bufhidden = 'wipe'
   s.win = api.nvim_open_win(s.buf, true, box_for(layout))
   vim.wo[s.win].winhighlight = 'NormalFloat:NormalFloat'
-  s.job = vim.fn.jobstart({ 'sh', '-c', shell }, {
-    term = true,
-    cwd = s.ctx.cwd,
+  s.job = vim.fn.jobstart({ 'sh', '-c', shell }, { term = true, cwd = s.ctx.cwd,
     env = { SKIM_DEFAULT_OPTIONS = '', SKIM_DEFAULT_COMMAND = 'true' },
-    on_exit = function(_, code) vim.schedule(function() if S == s then finish(code) end end) end
-  })
+    on_exit = function(_, code) vim.schedule(function() if S == s then finish(code) end end) end })
   if s.job <= 0 then
     U.notify('could not start skim', 4, 'Epick')
     return M.close()
@@ -346,10 +300,7 @@ local function start(s)
   relayout()
 
   local function map(lhs, fn) U.map('t', lhs, fn, { buffer = s.buf, nowait = true }) end
-  map('<M-p>', function()
-    s.no_preview = not s.no_preview
-    relayout()
-  end)
+  map('<M-p>', function() s.no_preview = not s.no_preview relayout() end)
   map('<C-l>', function()
     local all = { 'auto', 'side', 'stack', 'full' }
     local i = 1
@@ -364,21 +315,26 @@ local function start(s)
       end
     end)
   end
-  local function help()
-    s.help = not s.help
-    draw_preview()
-  end
+  -- <C-r>x puts a register into the query, as on the command line
+  map('<C-r>', function()
+    local ekeys = package.loaded.ekeys
+    local key
+    if ekeys and ekeys.pick_register then key = ekeys.pick_register(vim.keycode('<C-r>'))
+    else
+      local ok, c = pcall(vim.fn.getcharstr)
+      key = ok and c ~= '\27' and c or nil
+    end
+    if not key or #key ~= 1 or key == '=' or S ~= s then return end
+    local ok, text = pcall(vim.fn.getreg, key)
+    if ok and text ~= '' then vim.fn.chansend(s.job, (vim.trim(text):gsub('%c', ' '))) end
+  end)
+  local function help() s.help = not s.help draw_preview() end
   map('<C-/>', help)
   map('<C-_>', help)
-  api.nvim_create_autocmd('BufLeave', {
-    buffer = s.buf,
-    once = true,
-    callback = function()
-      vim.schedule(function() if S == s then M.close() end end)
-    end
-  })
-  api.nvim_create_autocmd({ 'TermEnter', 'BufEnter' },
-    { buffer = s.buf, callback = function() vim.cmd.startinsert() end })
+  api.nvim_create_autocmd('BufLeave', { buffer = s.buf, once = true, callback = function()
+    vim.schedule(function() if S == s then M.close() end end)
+  end })
+  api.nvim_create_autocmd({ 'TermEnter', 'BufEnter' }, { buffer = s.buf, callback = function() vim.cmd.startinsert() end })
   vim.cmd.startinsert()
 
   -- skim writes the highlighted line to a file; follow it for the preview
@@ -387,8 +343,7 @@ local function start(s)
     local focus = read(dir .. '/focus')
     local query = read(dir .. '/query')
     -- smart mode: a leading symbol switches to another source
-    local mode = s.source.smart and
-    ({ ['>'] = 'commands', ['@'] = 'symbols', ['#'] = 'grep', ['?'] = 'help' })[query:sub(1, 1)]
+    local mode = s.source.smart and ({ ['>'] = 'commands', ['@'] = 'symbols', ['#'] = 'grep', ['?'] = 'help' })[query:sub(1, 1)]
     if mode then
       local host, cwd = s.host, s.ctx.cwd
       teardown()
@@ -408,22 +363,15 @@ function M.open(spec)
   M.close()
   local dir = vim.fn.tempname()
   vim.fn.mkdir(dir, 'p')
-  local s = vim.tbl_extend('force', spec, {
-    dir = dir,
-    items = {},
-    focus = '',
-    timer = assert(uv.new_timer()),
-    live = spec.command ~= nil,
-    query = spec.query or '',
-    buf = -1
-  })
+  local s = vim.tbl_extend('force', spec, { dir = dir, items = {}, focus = '', timer = assert(uv.new_timer()),
+    live = spec.command ~= nil, query = spec.query or '', buf = -1 })
   local cfg = s.host.config()
   s.layout, s.no_preview = cfg.layout, not cfg.preview or spec.source.no_preview
   s.title = s.opts.title or (s.source.smart and 'Smart') or s.source.title or 'Select'
   s.help_lines = {
     'skim: words all match · \'exact · ^start · end$ · !not · a | b',
     '<CR> open   <C-x> split   <C-v> vsplit   <C-t> tab   <C-q> quickfix',
-    '<Tab> mark  <C-a> toggle all   <C-r> fuzzy / exact / regex',
+    '<Tab> mark  <C-a> toggle all   <M-r> fuzzy / exact / regex   <C-r> register',
     '<C-n> <C-p> move   <C-Up> <C-Down> history   <C-d> <C-u> scroll preview',
     '<C-y> yank   <C-e> create file from query   <M-p> preview   <C-l> layout',
     '<M-h> hidden   <M-i> ignored   <M-d> close buffer   <M-s> stage/unstage',
@@ -443,10 +391,7 @@ function M.open(spec)
       return a[2] < b[2]
     end)
     local lines = {}
-    for i, o in ipairs(order) do
-      s.items[i] = o[1]
-      lines[i] = item_line(i, o[1])
-    end
+    for i, o in ipairs(order) do s.items[i] = o[1] lines[i] = item_line(i, o[1]) end
     if #lines == 0 then
       S = nil
       s.timer:close()

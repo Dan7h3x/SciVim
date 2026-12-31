@@ -1405,6 +1405,103 @@ test('todo highlight', function()
   check('markers', vim.list_contains(groups, 'EpackTodo') and vim.list_contains(groups, 'EpackFixme'), groups)
 end)
 
+test('spell picker', function()
+  local p = require('epick')
+  p.setup({ backend = 'builtin' })
+  vim.cmd('enew!')
+  vim.bo.buftype = ''
+  api.nvim_buf_set_lines(0, 0, -1, false, { "say 'helo' wrold now" })
+  api.nvim_win_set_cursor(0, { 1, 12 })
+  p.open('spell')
+  vim.wait(2000, function() return p.state() and #p.state().shown > 0 end, 20)
+  local shown = vim.tbl_map(function(e) return e.item.text end, p.state().shown)
+  check('suggestions listed', vim.list_contains(shown, 'world') or #shown > 3, shown)
+  check('dictionary action', vim.iter(shown):any(function(t) return t:find('add "wrold"', 1, true) end), shown)
+  p.close()
+  local c = child_nvim('require("epick").setup({ backend = "builtin" })')
+  c.lua('vim.api.nvim_buf_set_lines(0, 0, -1, false, { "a quick brwn fox" }) vim.api.nvim_win_set_cursor(0, { 1, 9 })')
+  c.input('z=') vim.wait(600) c.input('brown') c.input('<CR>') vim.wait(300)
+  check('word replaced', c.lua('return vim.api.nvim_get_current_line()') == 'a quick brown fox', c.lua('return vim.api.nvim_get_current_line()'))
+  check('spell option untouched', c.lua('return vim.wo.spell') == false)
+  c.stop()
+  vim.bo.modified = false
+end)
+
+test('register popup', function()
+  local c = child_nvim('require("ekeys").setup({ delay = 20 })')
+  local function line() return c.lua('return vim.api.nvim_get_current_line()') end
+  c.lua([[vim.fn.setreg('a', 'from-a') vim.fn.setreg('b', 'x\ny')]])
+  local list = c.lua([[return vim.tbl_map(function(e) return e.label .. '=' .. e.desc end, require('ekeys').registers())]])
+  check('contents listed', vim.list_contains(list, 'a=from-a') and vim.list_contains(list, 'b=x⏎y'), list)
+  c.input('i') c.input('<C-r>') c.input('a') c.input('<Esc>')
+  check('insert mode', line() == 'from-a', line())
+  c.input('.')
+  check('dot repeats', line() == 'from-from-aa', line())
+  c.lua('vim.api.nvim_set_current_line("")')
+  c.input('i') c.input('<C-r>') c.input('<Esc>') c.input('z') c.input('<Esc>')
+  check('cancel stays in insert', line() == 'z', line())
+  c.input(':let g:r = "') c.input('<C-r>') c.input('a') c.input('"<CR>')
+  check('command line', c.lua('return vim.g.r') == 'from-a', c.lua('return vim.g.r'))
+  c.lua('vim.api.nvim_set_current_line("")')
+  c.input('"') c.input('a') c.input('p')
+  check('normal mode quote', line() == 'from-a', line())
+  c.lua('vim.api.nvim_set_current_line("")')
+  c.input('qq') c.input('i') c.input('<C-r>') c.input('a') c.input('<Esc>') c.input('q')
+  c.lua('vim.api.nvim_set_current_line("")') c.input('@q')
+  check('macro', line() == 'from-a', line())
+  c.stop()
+  if vim.fn.executable('sk') == 0 then return end
+  local s = child_nvim('require("ekeys").setup({ delay = 20 }) require("epick").setup({ backend = "skim" }) vim.o.columns, vim.o.lines = 120, 36')
+  write(tmp .. '/regs/needle.txt', 'n') write(tmp .. '/regs/other.txt', 'o')
+  s.lua(('vim.fn.setreg("a", "needle") require("epick").open("files", { cwd = %q })'):format(tmp .. '/regs'))
+  local function term() return s.lua([[local st = require('epack.skim').state()
+    return st and table.concat(vim.api.nvim_buf_get_lines(st.buf, 0, -1, false), '\n') or '']]) end
+  vim.wait(5000, function() return term():find('other.txt') ~= nil end, 20) vim.wait(200)
+  s.input('<C-r>') s.input('a') vim.wait(600)
+  check('register into skim', term():find('needle') and not term():find('other.txt'), term())
+  s.input('<Esc>') s.stop()
+end)
+
+test('one entry point', function()
+  local epack = require('epack')
+  local bad = epack.check({ etre = {}, Eui = {}, popups = true })
+  check('typos reported', #bad == 2 and table.concat(bad):find("did you mean 'etree'") and table.concat(bad):find("did you mean 'eui'"), bad)
+  epack.setup({ epick = { backend = 'builtin' }, etask = false })
+  check('status recorded', epack.result.eterm == true and epack.result.etask == false, epack.result)
+  local hub = require('epack.hub')
+  local keys = hub.keys()
+  check('keys collected', #keys > 80 and vim.iter(keys):any(function(k) return k.desc == 'Epick: files' end), #keys)
+  check('completion', vim.list_contains(hub.complete('e'), 'etree') and vim.list_contains(hub.complete('h'), 'health'))
+  for _, m in ipairs(hub.modules) do
+    check('hub knows ' .. m[1], vim.list_contains(epack.modules, m[1]))
+  end
+  check('hub lists every module', #hub.modules == #epack.modules, { #hub.modules, #epack.modules })
+  for _, sub in ipairs({ 'status', 'config' }) do
+    check(':Epack ' .. sub, pcall(vim.cmd, 'Epack ' .. sub))
+    vim.cmd('close')
+  end
+  vim.opt.rtp:prepend(here)
+  check(':help epack', pcall(vim.cmd, 'help epack') and vim.bo.filetype == 'help')
+  vim.cmd('helpclose')
+end)
+
+test('ui2', function()
+  local ui2 = require('epack.ui2')
+  check('available', pcall(require, 'vim._core.ui2'))
+  check('waits for a UI', ui2.setup({}) == true and ui2.active == false)
+  local mod = require('vim._core.ui2')
+  local real, seen = mod.enable, nil
+  mod.enable = function(o) seen = o end
+  local uis = api.nvim_list_uis
+  api.nvim_list_uis = function() return { {} } end
+  local height = vim.o.cmdheight
+  ui2.setup({ targets = { emsg = 'cmd' } })
+  api.nvim_list_uis, mod.enable = uis, real
+  check('routes merged', seen and seen.msg.target == 'msg' and seen.msg.targets.emsg == 'cmd' and seen.msg.targets.lua_error == 'pager', seen)
+  check('command line hidden', vim.o.cmdheight == 0 and ui2.active)
+  vim.o.cmdheight = height
+end)
+
 print(('\n%d passed, %d failed'):format(passes, #fails))
 for _, f in ipairs(fails) do print('FAIL ' .. f) end
 vim.cmd(#fails == 0 and 'qa!' or 'cq')

@@ -5,14 +5,11 @@ local M = {}
 
 local defaults = {
   -- numbers above 1 are cells; 1 or less is a share of the screen
-  max_width = 60,
-  max_height = 0.4,
-  min_width = 40,
-  doc_width = 40,
-  doc_height = 0.4,      -- completion documentation
-  border = nil,          -- nil: the pack-wide border
+  max_width = 90, max_height = 0.5, min_width = 40,
+  doc_width = 70, doc_height = 0.4, -- completion documentation
+  border = nil,                     -- nil: the pack-wide border
   titles = true,
-  hide_with_menu = true, -- no hover / signature / diagnostic window while the menu is open
+  hide_with_menu = true,            -- no hover / signature / diagnostic window while the menu is open
   scroll_keys = { down = '<C-f>', up = '<C-b>' },
 }
 local cfg = vim.deepcopy(defaults)
@@ -29,13 +26,8 @@ function M.limits()
   return cells(cfg.max_width, width), cells(cfg.max_height, height)
 end
 
-local titles = {
-  ['textDocument/hover'] = 'Hover',
-  ['textDocument/signatureHelp'] = 'Signature',
-  cursor = 'Diagnostics',
-  line = 'Diagnostics',
-  buffer = 'Diagnostics'
-}
+local titles = { ['textDocument/hover'] = 'Hover', ['textDocument/signatureHelp'] = 'Signature',
+  cursor = 'Diagnostics', line = 'Diagnostics', buffer = 'Diagnostics' }
 
 local function longest(contents)
   local n = 0
@@ -131,23 +123,20 @@ function M.setup(opts)
     end, { expr = true, desc = 'Popup: scroll ' .. dir })
   end
   local group = api.nvim_create_augroup('epack_popups', { clear = true })
-  api.nvim_create_autocmd('CompleteChanged', {
-    group = group,
-    callback = function()
-      if cfg.hide_with_menu then
-        local open_popup = M.current()
-        if open_popup then
-          pcall(api.nvim_win_set_config, open_popup, { hide = true })
-          vim.schedule(function() pcall(api.nvim_win_close, open_popup, true) end)
-        end
+  api.nvim_create_autocmd('CompleteChanged', { group = group, callback = function()
+    if cfg.hide_with_menu then
+      local open_popup = M.current()
+      if open_popup then
+        pcall(api.nvim_win_set_config, open_popup, { hide = true })
+        vim.schedule(function() pcall(api.nvim_win_close, open_popup, true) end)
       end
-      local function fit()
-        if vim.fn.pumvisible() == 1 then M.fit_doc(vim.fn.complete_info({ 'selected' }).preview_winid) end
-      end
-      vim.schedule(fit)
-      vim.defer_fn(fit, 180) -- again after the server has resolved the documentation
     end
-  })
+    local function fit()
+      if vim.fn.pumvisible() == 1 then M.fit_doc(vim.fn.complete_info({ 'selected' }).preview_winid) end
+    end
+    vim.schedule(fit)
+    vim.defer_fn(fit, 180) -- again after the server has resolved the documentation
+  end })
 end
 
 return M
