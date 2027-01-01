@@ -806,6 +806,7 @@ end)
 
 test('health and palette', function()
   local ok = pcall(vim.cmd, 'checkhealth epack')
+  vim.wait(8000, function() return api.nvim_buf_line_count(0) > 3 end) -- asynchronous since 0.13
   local text = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), '\n')
   check('checkhealth', ok and text:find('built in'), text:sub(1, 300))
   vim.cmd('silent! tabonly | silent! only | enew!')
@@ -1500,6 +1501,124 @@ test('ui2', function()
   check('routes merged', seen and seen.msg.target == 'msg' and seen.msg.targets.emsg == 'cmd' and seen.msg.targets.lua_error == 'pager', seen)
   check('command line hidden', vim.o.cmdheight == 0 and ui2.active)
   vim.o.cmdheight = height
+end)
+
+test('enote', function()
+  local root = tmp .. '/vault'
+  write(root .. '/work/Plan.md', '---\naliases: [roadmap]\ntags: [proj/alpha, "urgent"]\n---\n# Plan\n\nSee [[Idea]] and [[Idea#Details|more]]. Also [md](../ideas/Idea.md).\n`[[not a link]]` #proj\n```\n[[nor this]] #nope\n```\n- [ ] ship due:2020-01-01\n- [x] done\n')
+  write(root .. '/ideas/Idea.md', '# Idea\n\n## Details\n\nLinks back to [[roadmap]].\n')
+  write(root .. '/loose.md', 'I mention the Plan here. [[Ghost]] ![[pic.png]]\n')
+  write(root .. '/assets/pic.png', 'x')
+  write(root .. '/templates/work.md', '# {{title}} in {{category}} on {{date}}\n{{cursor}}\n')
+  local e = require('enote')
+  e.setup({ vaults = { root } })
+  local v = e.vaults[1]
+  local plan, idea = v.path .. '/work/Plan.md', v.path .. '/ideas/Idea.md'
+  v:refresh(true)
+  check('templates not indexed', #v:list() == 3)
+  local n = v:get(plan)
+  check('links parsed, code skipped', #n.links == 3, n.links)
+  local tags = v:tags()
+  check('tags', tags['proj/alpha'] and tags.urgent and tags.proj and not tags.nope, vim.tbl_keys(tags))
+  check('backlinks', #v:backlinks(idea) == 3 and #v:backlinks(plan) == 1, v:backlinks(idea))
+  check('broken', #v:broken() == 1 and v:broken()[1].link.target == 'Ghost', v:broken())
+  check('mentions', #v:mentions(plan) == 1, v:mentions(plan))
+  check('categories', v:categories().work == 1 and v:categories().ideas == 1, v:categories())
+
+  vim.cmd.edit(plan)
+  local buf = api.nvim_get_current_buf()
+  check('attaches', vim.wait(3000, function() return #vim.lsp.get_clients({ bufnr = buf, name = 'enote' }) == 1 end))
+  check('follow key is ours', vim.fn.maparg('<CR>', 'n', false, true).desc == 'Enote: follow link / toggle task')
+  local function request(method, row, col, extra)
+    local c = vim.lsp.get_clients({ bufnr = buf, name = 'enote' })[1]
+    local params = vim.tbl_extend('force', { textDocument = { uri = vim.uri.from_fname(plan) },
+      position = { line = row, character = col } }, extra or {})
+    return c:request_sync(method, params, 2000, buf).result
+  end
+  check('definition with anchor', request('textDocument/definition', 6, 20).range.start.line == 2)
+  check('references', #request('textDocument/references', 6, 7) == 3)
+  check('outline', request('textDocument/documentSymbol', 0, 0)[1].name == 'Plan')
+  check('hover', request('textDocument/hover', 6, 7).contents.value:find('Details'))
+
+  api.nvim_win_set_cursor(0, { 7, 7 })
+  e.follow()
+  check('follow opens', api.nvim_buf_get_name(0) == idea)
+  e.backlinks()
+  vim.wait(200)
+  local side = require('enote.ui').side
+  local text = table.concat(api.nvim_buf_get_lines(side.buf, 0, -1, false), '\n')
+  check('sidebar', text:find('Backlinks %(3%)') and text:find('work/Plan'), text)
+  e.backlinks()
+
+  -- rename keeps every link working, including aliases and markdown paths
+  vim.cmd.edit(idea)
+  e.rename('Spark')
+  local s = read(plan)
+  check('rename rewrites links', s:find('[[Spark]] and [[Spark#Details|more]]', 1, true) and s:find('(../ideas/Spark.md)', 1, true)
+    and s:find('`[[not a link]]`', 1, true), s)
+  check('alias link untouched', read(v.path .. '/ideas/Spark.md'):find('[[roadmap]]', 1, true))
+  vim.cmd.edit(plan)
+  e.move('archive/2026')
+  local moved = v.path .. '/archive/2026/Plan.md'
+  check('move between categories', read(moved) and not read(plan))
+  check('own relative link fixed', read(moved):find('(../../ideas/Spark.md)', 1, true), read(moved))
+  check('nothing broken after moves', #v:broken() == 1, v:broken())
+
+  -- a category renamed in the explorer carries its links along
+  vim.cmd.edit(moved)
+  vim.wait(500)
+  check('etree rename', require('etree')._rename(v.path .. '/ideas', v.path .. '/seeds'))
+  vim.wait(500)
+  check('etree updates links', read(moved):find('(../../seeds/Spark.md)', 1, true), read(moved))
+
+  require('enote.edit').rename_tag(v, 'proj', 'project')
+  check('tag rename', read(moved):find('tags: [project/alpha, "urgent"]', 1, true) and read(moved):find('#project', 1, true), read(moved))
+
+  e.new('work/Fresh')
+  check('category template', api.nvim_get_current_line() == '' and read(v.path .. '/work/Fresh.md'):find('# Fresh in work on %d%d%d%d'))
+  e.daily('2027-03-05')
+  check('daily', read(v.path .. '/daily/2027-03-05.md'):find('[[2027-03-04]] · [[2027-03-06]]', 1, true))
+  e.capture('remember this')
+  check('capture', read(v.path .. '/daily/' .. os.date('%Y-%m-%d') .. '.md'):find('remember this', 1, true))
+  e.tasks()
+  check('tasks, overdue first', vim.fn.getqflist()[1].text:find('^OVERDUE ship'), vim.fn.getqflist())
+  vim.cmd('cclose')
+  check('stays inside vault', require('enote.edit').clean('../../etc/x') == nil)
+  vim.cmd.edit(v.path .. '/work/Fresh.md')
+  api.nvim_buf_set_lines(0, -1, -1, false, { 'keep {{date}}' })
+  local last = api.nvim_buf_line_count(0)
+  e.extract(last, last, 'Piece')
+  check('extract', api.nvim_buf_get_lines(0, -2, -1, false)[1] == '[[Piece]]' and read(v.path .. '/work/Piece.md'):find('{{date}}', 1, true))
+  vim.cmd('silent write')
+  write(tmp .. '/outside.md', '# no\n')
+  vim.cmd.edit(tmp .. '/outside.md')
+  vim.wait(200)
+  check('ignores other files', not vim.b.enote and #vim.lsp.get_clients({ bufnr = 0, name = 'enote' }) == 0)
+end)
+
+test('enote typing', function()
+  local root = tmp .. '/vault2'
+  write(root .. '/ideas/Big Idea.md', '# Big Idea\n## Why\n#garden\n')
+  write(root .. '/home.md', '\n')
+  local c = child_nvim(('vim.cmd("filetype plugin on") require("epack").setup({ edash = false, ui2 = false, enote = { vaults = { %q } } })'):format(root))
+  c.lua(('vim.cmd("edit %s/home.md")'):format(root))
+  vim.wait(800)
+  local function line() return c.lua('return vim.api.nvim_get_current_line()') end
+  local function reset() c.input('<Esc>') c.lua('vim.api.nvim_set_current_line("")') vim.wait(100) end
+  c.input('i[[') vim.wait(700) c.input('Big') vim.wait(700) c.input('<Tab>') vim.wait(200) c.input('<CR>') vim.wait(300)
+  check('completes a note name', line() == '[[Big Idea]]', line())
+  reset()
+  c.input('i[[Big Idea#') vim.wait(700) c.input('Wh') vim.wait(700) c.input('<Tab>') vim.wait(200) c.input('<CR>') vim.wait(300)
+  check('completes a heading', line() == '[[Big Idea#Why]]', line())
+  reset()
+  c.input('isee #gar') vim.wait(900) c.input('<Tab>') vim.wait(200) c.input('<CR>') vim.wait(300)
+  check('completes a tag', line() == 'see #garden', line())
+  reset()
+  c.lua('vim.api.nvim_set_current_line("[[New Thing]]") vim.api.nvim_win_set_cursor(0, {1, 3})')
+  c.input('<CR>') vim.wait(500)
+  check('enter creates a missing note', read(root .. '/New Thing.md'), c.lua('return vim.api.nvim_buf_get_name(0)'))
+  local dep = c.lua('vim.cmd("checkhealth vim.deprecated") vim.wait(6000, function() return vim.api.nvim_buf_line_count(0) > 3 end) return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\\n")')
+  check('no deprecated calls', dep:find('No deprecated functions', 1, true), dep)
 end)
 
 print(('\n%d passed, %d failed'):format(passes, #fails))

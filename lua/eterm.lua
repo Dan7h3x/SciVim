@@ -254,10 +254,10 @@ function M.resize(delta, dim)
     api.nvim_win_set_config(S.win, float_config())
   elseif cfg.layout == 'bottom' and dim == 'height' then
     cfg.bottom.height = math.max(3, api.nvim_win_get_height(S.win) + delta)
-    api.nvim_win_set_height(S.win, cfg.bottom.height)
+    api.nvim_win_resize(S.win, -1, cfg.bottom.height)
   elseif cfg.layout == 'right' and dim == 'width' then
     cfg.right.width = math.max(20, api.nvim_win_get_width(S.win) + delta)
-    api.nvim_win_set_width(S.win, cfg.right.width)
+    api.nvim_win_resize(S.win, cfg.right.width, -1)
   end
 end
 

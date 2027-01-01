@@ -312,7 +312,7 @@ function M.follow()
   local path, anchor = target:match('^([^#]*)#?(.*)$')
   if path ~= '' then
     vim.cmd("normal! m'")
-    vim.cmd.edit(vim.fn.fnameescape(vim.fs.normalize(vim.fn.expand('%:p:h') .. '/' .. vim.uri_decode(path))))
+    vim.cmd.edit(vim.fn.fnameescape(vim.fs.normalize(vim.fn.expand('%:p:h') .. '/' .. vim.uri.decode(path))))
   end
   if anchor ~= '' then
     for i, l in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
@@ -379,7 +379,7 @@ local function attach(buf)
   local group = api.nvim_create_augroup('emd_' .. buf, { clear = true })
   local last_row
   api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'InsertLeave', 'WinScrolled', 'BufWinEnter', 'CursorMoved', 'CursorMovedI' }, {
-    group = group, buffer = buf,
+    group = group, buf = buf,
     callback = function(ev)
       if ev.event:match('^CursorMoved') then
         local row = api.nvim_win_get_cursor(0)[1]

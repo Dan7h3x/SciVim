@@ -331,10 +331,10 @@ local function start(s)
   local function help() s.help = not s.help draw_preview() end
   map('<C-/>', help)
   map('<C-_>', help)
-  api.nvim_create_autocmd('BufLeave', { buffer = s.buf, once = true, callback = function()
+  api.nvim_create_autocmd('BufLeave', { buf = s.buf, once = true, callback = function()
     vim.schedule(function() if S == s then M.close() end end)
   end })
-  api.nvim_create_autocmd({ 'TermEnter', 'BufEnter' }, { buffer = s.buf, callback = function() vim.cmd.startinsert() end })
+  api.nvim_create_autocmd({ 'TermEnter', 'BufEnter' }, { buf = s.buf, callback = function() vim.cmd.startinsert() end })
   vim.cmd.startinsert()
 
   -- skim writes the highlighted line to a file; follow it for the preview

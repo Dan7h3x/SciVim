@@ -274,7 +274,7 @@ function M.blame()
     local hash = api.nvim_get_current_line():match('^%^?(%x+)')
     if hash and not hash:match('^0+$') then M.show(hash, top) end
   end, { buffer = buf })
-  api.nvim_create_autocmd('BufWipeout', { buffer = buf, once = true, callback = function()
+  api.nvim_create_autocmd('BufWipeout', { buf = buf, once = true, callback = function()
     if api.nvim_win_is_valid(src) then
       vim.wo[src][0].scrollbind, vim.wo[src][0].cursorbind, vim.wo[src][0].wrap = false, false, wrap
     end
@@ -317,7 +317,7 @@ function M.diff(rev)
   local win = api.nvim_open_win(buf, true, { split = 'left', win = src })
   vim.cmd('diffthis')
   U.map('n', 'q', '<cmd>close<cr>', { buffer = buf })
-  api.nvim_create_autocmd('BufWipeout', { buffer = buf, once = true, callback = function()
+  api.nvim_create_autocmd('BufWipeout', { buf = buf, once = true, callback = function()
     if api.nvim_win_is_valid(src) then api.nvim_win_call(src, function() vim.cmd('diffoff') end) end
   end })
   return win
@@ -374,7 +374,7 @@ function M.commit(amend, done)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = 'gitcommit'
   vim.bo[buf].modified = false
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function()
     local msg = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
     local args = { 'commit', '--cleanup=strip', '-F', '-' }
     if amend then args[#args + 1] = '--amend' end

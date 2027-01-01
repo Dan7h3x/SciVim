@@ -6,7 +6,7 @@ local M = {}
 local defaults = {
   dir = nil,          -- your snippets (default: <config>/snippets): <ft>.snippets or <ft>.json
   builtin = true,     -- the bundled library
-  tab_expand = false, -- <Tab> after a trigger expands it
+  tab_expand = true,  -- <Tab> after a trigger expands it
   extends = {},       -- filetype = { other filetypes to include }
   keys = { new = '<leader>na', edit = '<leader>ne', insert = '<leader>ni', wrap = '<leader>nw' },
 }
@@ -71,12 +71,7 @@ local function parse_json(path, text)
     local body = type(s.body) == 'table' and table.concat(s.body, '\n') or s.body
     for _, prefix in ipairs(type(s.prefix) == 'table' and s.prefix or { s.prefix }) do
       if type(body) == 'string' and type(prefix) == 'string' then
-        list[#list + 1] = {
-          trigger = prefix,
-          desc = type(s.description) == 'string' and s.description or name,
-          body =
-              body
-        }
+        list[#list + 1] = { trigger = prefix, desc = type(s.description) == 'string' and s.description or name, body = body }
       end
     end
   end
@@ -88,7 +83,7 @@ function M.add(ft, snippets)
   added[ft] = added[ft] or {}
   for trigger, v in pairs(snippets) do
     added[ft][trigger] = type(v) == 'table' and { trigger = trigger, body = v.body, desc = v.desc or '' }
-        or { trigger = trigger, body = v, desc = '' }
+      or { trigger = trigger, body = v, desc = '' }
   end
   cache = {}
 end
@@ -154,10 +149,7 @@ M.variables = {
   end,
   CLASS_NAME = class_name,
   USER_NAME = function() return vim.env.USER or vim.env.USERNAME or 'me' end,
-  LINE_COMMENT = function()
-    return vim.trim((vim.bo.commentstring ~= '' and vim.bo.commentstring or '# %s'):match(
-      '^(.-)%%s') or '#')
-  end,
+  LINE_COMMENT = function() return vim.trim((vim.bo.commentstring ~= '' and vim.bo.commentstring or '# %s'):match('^(.-)%%s') or '#') end,
   UUID = function()
     return (('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'):gsub('[xy]', function(c)
       return ('%x'):format(c == 'x' and vim.fn.rand() % 16 or 8 + vim.fn.rand() % 4)
@@ -198,8 +190,8 @@ function M.expandable()
   local before = api.nvim_get_current_line():sub(1, col)
   local best
   for trigger, s in pairs(M.get()) do
-    if before:sub(- #trigger) == trigger and (not best or #trigger > #best.trigger) then
-      local prev = before:sub(- #trigger - 1, - #trigger - 1)
+    if before:sub(-#trigger) == trigger and (not best or #trigger > #best.trigger) then
+      local prev = before:sub(-#trigger - 1, -#trigger - 1)
       if not (trigger:match('^[%w_]') and prev:match('[%w_%.$\128-\255]')) then best = s end
     end
   end
@@ -230,12 +222,9 @@ end
 
 local function choose(list, prompt, fn)
   if #list == 0 then return notify('no snippets for this filetype') end
-  vim.ui.select(list, {
-    prompt = prompt,
-    format_item = function(s)
-      return ('%-14s %s'):format(s.trigger, s.desc)
-    end
-  }, function(s) if s then fn(s) end end)
+  vim.ui.select(list, { prompt = prompt, format_item = function(s)
+    return ('%-14s %s'):format(s.trigger, s.desc)
+  end }, function(s) if s then fn(s) end end)
 end
 
 --- Turn an empty (indent only) line into the expansion.
@@ -333,11 +322,8 @@ function M.save(ft, entries)
   if old then
     for _, line in ipairs(vim.split((old:gsub('\n$', '')), '\n', { plain = true })) do
       local trigger = line:match('^snippet%s+(%S+)')
-      if trigger then
-        skipping = names[trigger] == true
-      elseif line ~= '' and line:sub(1, 1) ~= '\t' then
-        skipping = false
-      end
+      if trigger then skipping = names[trigger] == true
+      elseif line ~= '' and line:sub(1, 1) ~= '\t' then skipping = false end
       if not skipping then kept[#kept + 1] = line end
     end
   end
@@ -394,22 +380,19 @@ function M.new(lines, ft)
   api.nvim_win_set_cursor(0, { 2, 8 })
   U.map('x', '<CR>', make_placeholder, { buffer = buf, desc = 'Esnip: placeholder' })
   U.map('n', 'q', '<cmd>bwipeout!<cr>', { buffer = buf, nowait = true })
-  api.nvim_create_autocmd('BufWriteCmd', {
-    buffer = buf,
-    callback = function()
-      local entries = M.parse(table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
-      if #entries == 0 then return notify('no "snippet <trigger>" block with a tab-indented body', 3) end
-      for _, s in ipairs(entries) do
-        if s.trigger == 'trigger' then return notify('replace "trigger" with your own word', 3) end
-        if s.body == '' then return notify('empty body: indent it with a Tab', 3) end
-      end
-      local ok, e = M.save(ft, entries)
-      if not ok then return notify(e, 4) end
-      vim.bo[buf].modified = false
-      notify('saved to ' .. vim.fn.fnamemodify(target_file(ft), ':~'))
-      vim.schedule(function() if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end end)
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function()
+    local entries = M.parse(table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
+    if #entries == 0 then return notify('no "snippet <trigger>" block with a tab-indented body', 3) end
+    for _, s in ipairs(entries) do
+      if s.trigger == 'trigger' then return notify('replace "trigger" with your own word', 3) end
+      if s.body == '' then return notify('empty body: indent it with a Tab', 3) end
     end
-  })
+    local ok, e = M.save(ft, entries)
+    if not ok then return notify(e, 4) end
+    vim.bo[buf].modified = false
+    notify('saved to ' .. vim.fn.fnamemodify(target_file(ft), ':~'))
+    vim.schedule(function() if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end end)
+  end })
   return buf
 end
 
@@ -426,14 +409,11 @@ function M.setup(opts)
   local group = api.nvim_create_augroup('esnip', { clear = true })
   api.nvim_create_autocmd('BufWritePost', { group = group, pattern = { '*.snippets', '*.json' }, callback = M.reload })
   -- leaving insert for normal mode ends the snippet session
-  api.nvim_create_autocmd('InsertLeave', {
-    group = group,
-    callback = function()
-      vim.defer_fn(function()
-        if api.nvim_get_mode().mode == 'n' and vim.snippet.active() then vim.snippet.stop() end
-      end, 50)
-    end
-  })
+  api.nvim_create_autocmd('InsertLeave', { group = group, callback = function()
+    vim.defer_fn(function()
+      if api.nvim_get_mode().mode == 'n' and vim.snippet.active() then vim.snippet.stop() end
+    end, 50)
+  end })
   -- Ecomp, when enabled, takes over <Tab> and calls expandable()
   U.map('i', '<Tab>', function()
     if vim.fn.pumvisible() == 1 then return '<C-n>' end
@@ -454,13 +434,9 @@ function M.setup(opts)
     local sub, arg = a.fargs[1], a.fargs[2]
     if sub == 'add' then
       M.new(a.range > 0 and api.nvim_buf_get_lines(0, a.line1 - 1, a.line2, false) or nil, arg)
-    elseif sub == 'edit' then
-      M.edit(arg)
-    elseif sub == 'reload' then
-      M.reload()
-    else
-      M.insert()
-    end
+    elseif sub == 'edit' then M.edit(arg)
+    elseif sub == 'reload' then M.reload()
+    else M.insert() end
   end, { nargs = '*', range = true, complete = function() return { 'add', 'edit', 'insert', 'reload' } end })
 end
 

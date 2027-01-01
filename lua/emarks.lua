@@ -89,7 +89,7 @@ function M.menu()
     vim.bo[buf].modified = false
     return out
   end
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function() save() end })
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function() save() end })
   U.map('n', '<CR>', function()
     local i = api.nvim_win_get_cursor(win)[1]
     local saved = save()

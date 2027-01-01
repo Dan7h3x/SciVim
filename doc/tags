@@ -1,3 +1,4 @@
+:Enote	epack.txt	/*:Enote*
 epack	epack.txt	/*epack*
 epack-debugging	epack.txt	/*epack-debugging*
 epack-eauto	epack.txt	/*epack-eauto*
@@ -15,6 +16,7 @@ epack-elsp	epack.txt	/*epack-elsp*
 epack-emarks	epack.txt	/*epack-emarks*
 epack-emd	epack.txt	/*epack-emd*
 epack-engine	epack.txt	/*epack-engine*
+epack-enote	epack.txt	/*epack-enote*
 epack-eopt	epack.txt	/*epack-eopt*
 epack-epack	epack.txt	/*epack-epack*
 epack-epeek	epack.txt	/*epack-epeek*

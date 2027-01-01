@@ -1,6 +1,6 @@
-# epack: twenty-three plugins for Neovim 0.12+
+# epack: twenty-four plugins for Neovim 0.13+
 
-Eterm, Etree, Elsp, Ebug, Emd, Edash, Egit, Esitter, Eui, Ecomp, Eqf, Eedit, Ekeys, Eformat, Etheme, Epeek, Esnip, Epick, Eopt, Eauto, Ekey, Emarks and Etask. Pure Lua on Neovim builtins, no plugin dependencies.
+Eterm, Etree, Elsp, Ebug, Emd, Enote, Edash, Egit, Esitter, Eui, Ecomp, Eqf, Eedit, Ekeys, Eformat, Etheme, Epeek, Esnip, Epick, Eopt, Eauto, Ekey, Emarks and Etask. Pure Lua on Neovim builtins, no plugin dependencies.
 
 ## Install
 
@@ -49,6 +49,39 @@ Renders headings, lists, checkboxes, tables, code blocks, quotes and callouts. T
 - `<CR>` follow link · `o` / insert `<CR>` continue lists
 - `<leader>m` + `x` checkbox · `>` `<` heading level · `f` format table · `t` contents · `r` render · `p` reading mode
 - Visual: `<leader>m` + `b i c s l` bold/italic/code/strike/link
+
+## Enote: notes in Markdown vaults (`:Enote`)
+Obsidian-style features for the folders you list, and only those. Directories are categories. Files stay plain Markdown.
+
+```lua
+require('epack').setup({
+  enote = {
+    vaults = {
+      '~/notes',
+      { name = 'work', path = '~/work/wiki', daily = 'journal', inbox = 'inbox' },
+    },
+  },
+})
+```
+
+**Anywhere:** `<leader>v` + `f` find · `g` grep · `n` new · `d` today · `c` capture · `v` switch vault · `t` tags · `x` tasks · `k` categories
+
+**In a note:** `<CR>` follow a link (a missing note is created) or toggle a task · `]w [w` next/previous link ·
+`<leader>v` + `b` backlinks sidebar · `r` rename · `m` move to a category · `T` template · visual `e` extract into a new note
+
+**Through LSP:** type `[[` for notes and aliases, `[[Note#` for headings, `#` for tags · `K` preview ·
+`gd` definition · `grr` backlinks · `grn` rename note or tag · `gra` link a mention or create a note · `gO` outline
+
+**Commands:** `:Enote daily yesterday|tomorrow|+3|2027-01-15` · `capture <text>` · `new ideas/Title` · `find <category>` ·
+`tasks <category>` · `tags <tag>` · `orphans` · `broken` · `random`
+
+- **Links:** `[[Note]]`, `[[category/Note#Heading|label]]`, `[[Note#^block]]`, `![[image.png]]` and relative Markdown links.
+- **Safe renames:** rename and move rewrite the links, including renames made in Etree while a note of that vault is open.
+- **Templates:** `templates/<category>.md`, else `templates/default.md`; `templates/daily.md` for daily notes.
+  Placeholders: `{{title}} {{category}} {{date}} {{time}} {{yesterday}} {{tomorrow}} {{date:%d %B}} {{cursor}}`.
+- **Tasks:** `- [ ] text due:2027-01-15` (or `📅 2027-01-15`), overdue first.
+- **Options:** `daily`, `daily_format`, `templates`, `inbox`, `template`, `daily_template`, `conceal`, `diagnostics`,
+  `sidebar_width` (these can be set per vault) and `keys`.
 
 ## Edash: dashboard (`<leader>h`)
 Shortcuts, recent files (`1-9`), projects, sessions per directory, version and branch.
@@ -343,7 +376,7 @@ Typing straight through never shows it. In the skim picker, matching mode moved 
 `ekeys = { registers = false }` turns it off. The clipboard registers are listed without their contents;
 `ekeys = { clipboard_preview = true }` reads them too.
 
-## ui2 (experimental in Neovim 0.12)
+## ui2 (experimental)
 `setup({ ui2 = true })` uses Neovim's new message and command-line UI: no permanent command line, messages in a
 bordered corner window, errors with tracebacks in the pager (`q` closes, `g<` reopens). Eui's own notification
 popup is then switched off so there is one message system.

@@ -233,7 +233,7 @@ end
 
 -- LSP + buffer bookkeeping around renames ---------------------------------
 local function lsp_rename(from, to, phase)
-  local params = { files = { { oldUri = vim.uri_from_fname(from), newUri = vim.uri_from_fname(to) } } }
+  local params = { files = { { oldUri = vim.uri.from_fname(from), newUri = vim.uri.from_fname(to) } } }
   for _, client in ipairs(vim.lsp.get_clients()) do
     if phase == 'will' and client:supports_method('workspace/willRenameFiles') then
       local res = client:request_sync('workspace/willRenameFiles', params, 1000)
@@ -431,7 +431,7 @@ local function bulk_rename()
   api.nvim_set_current_win(U.edit_win())
   vim.cmd('botright split')
   api.nvim_win_set_buf(0, buf)
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function()
     local new = api.nvim_buf_get_lines(buf, 0, -1, false)
     if #new ~= #list then return err('line count changed; nothing renamed') end
     local seen, plan = {}, {}
@@ -501,7 +501,7 @@ local function set_keys(buf)
       local pbuf, pwin = U.float({ '' }, { title = n.name, width = math.floor(vim.o.columns * 0.6), height = math.floor(vim.o.lines * 0.6) })
       vim.bo[pbuf].modifiable = true
       image.preview(n.path, pbuf, pwin)
-      api.nvim_create_autocmd('BufWipeout', { buffer = pbuf, once = true, callback = image.clear })
+      api.nvim_create_autocmd('BufWipeout', { buf = pbuf, once = true, callback = image.clear })
       return
     end
     local fd = io.open(n.path, 'rb')

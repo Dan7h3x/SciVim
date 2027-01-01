@@ -365,7 +365,7 @@ M.sources.workspace_symbols = { title = 'Workspace symbols', live = function(ctx
     local items = {}
     for _, s in ipairs(result or {}) do
       local loc = s.location
-      local file = vim.uri_to_fname(loc.uri)
+      local file = vim.uri.to_fname(loc.uri)
       local range = loc.range or { start = { line = 0, character = 0 } }
       items[#items + 1] = symbol_item(s.name, (kinds[s.kind] or '') .. '  ' .. vim.fn.fnamemodify(file, ':.'), 0, ctx,
         file, range.start.line + 1, range.start.character + 1)
@@ -1454,8 +1454,8 @@ function M.open(name, opts)
   U.map('i', '<Esc>', function() close(true) end, { buffer = buf })
   U.map('n', '<Esc>', function() close(true) end, { buffer = buf })
   U.map('n', 'q', function() close(true) end, { buffer = buf })
-  api.nvim_create_autocmd({ 'TextChangedI', 'TextChanged' }, { buffer = buf, callback = function() filter() end })
-  api.nvim_create_autocmd('BufLeave', { buffer = buf, once = true, callback = function()
+  api.nvim_create_autocmd({ 'TextChangedI', 'TextChanged' }, { buf = buf, callback = function() filter() end })
+  api.nvim_create_autocmd('BufLeave', { buf = buf, once = true, callback = function()
     vim.schedule(function()
       if P and P.input_buf == buf then close(true) end
     end)

@@ -11,7 +11,7 @@ local defaults = {
   helix_goto = false, -- gh line start, gl line end, ge last line (replaces Vim's gh and ge)
   groups = {
     ['<leader>b'] = 'buffers', ['<leader>c'] = 'code', ['<leader>d'] = 'debug', ['<leader>f'] = 'find',
-    ['<leader>g'] = 'git', ['<leader>l'] = 'lsp', ['<leader>m'] = 'markdown', ['<leader>n'] = 'snippets', ['<leader>j'] = 'file marks', ['<leader>o'] = 'tasks', ['<leader><Tab>'] = 'tabs', ['<leader>s'] = 'search / syntax',
+    ['<leader>g'] = 'git', ['<leader>l'] = 'lsp', ['<leader>m'] = 'markdown', ['<leader>v'] = 'notes', ['<leader>n'] = 'snippets', ['<leader>j'] = 'file marks', ['<leader>o'] = 'tasks', ['<leader><Tab>'] = 'tabs', ['<leader>s'] = 'search / syntax',
     ['<leader>t'] = 'terminal', ['<leader>u'] = 'interface', gs = 'surround', gr = 'lsp', gc = 'comment',
   },
 }

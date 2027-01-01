@@ -173,7 +173,7 @@ function M.edit()
   vim.bo[buf].modified = false
   vim.cmd([[syntax match Comment /^.\{-}│/]])
   U.notify('edit the text after │, then :w', nil, 'Eqf')
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function()
     local changed, skipped, touched = 0, 0, {}
     for _, line in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
       local key, text = line:match('^(.-:%d+)│(.*)$')
@@ -245,9 +245,9 @@ local function attach(buf)
   map('q', function() close_preview() vim.cmd('close') end)
   map('?', function() U.float(help, { title = 'Eqf keys' }) end)
   local group = api.nvim_create_augroup('eqf_' .. buf, { clear = true })
-  api.nvim_create_autocmd('CursorMoved', { group = group, buffer = buf,
+  api.nvim_create_autocmd('CursorMoved', { group = group, buf = buf,
     callback = function() if auto then M.preview() end end })
-  api.nvim_create_autocmd({ 'BufLeave', 'BufWipeout', 'BufWinLeave' }, { group = group, buffer = buf, callback = close_preview })
+  api.nvim_create_autocmd({ 'BufLeave', 'BufWipeout', 'BufWinLeave' }, { group = group, buf = buf, callback = close_preview })
 end
 
 function M.setup(opts)

@@ -3,7 +3,7 @@ local M = {}
 function M.check()
   local h = vim.health
   h.start('epack')
-  if vim.fn.has('nvim-0.12') == 1 then h.ok('Neovim ' .. tostring(vim.version())) else h.error('Neovim 0.12+ is required') end
+  if vim.fn.has('nvim-0.13') == 1 then h.ok('Neovim ' .. tostring(vim.version())) else h.error('Neovim 0.13+ is required') end
   local function tool(names, what, required)
     for _, n in ipairs(names) do
       if vim.fn.executable(n) == 1 then return h.ok(('%s: %s'):format(what, n)) end
@@ -15,6 +15,12 @@ function M.check()
   tool({ 'git' }, 'Egit, Esitter', true)
   tool({ 'rg' }, 'Epick (faster files and grep)', true)
   tool({ 'sk' }, 'Epick engine (skim 5+; the builtin picker is used without it)', true)
+  h.start('epack: note vaults')
+  local notes = package.loaded.enote
+  if not notes or #(notes.vaults or {}) == 0 then h.info('Enote: no vaults configured') end
+  for _, v in ipairs(notes and notes.vaults or {}) do
+    if vim.uv.fs_stat(v.path) then h.ok(('%s: %s'):format(v.name, v.path)) else h.warn(v.name .. ': folder not found: ' .. v.path) end
+  end
   h.start('epack: images')
   local backend = require('epack.image').backend()
   if backend then h.ok('image previews: ' .. backend) else h.info('image previews: needs a kitty-compatible terminal or ueberzugpp') end

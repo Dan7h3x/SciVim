@@ -37,11 +37,11 @@ function M.setup(opts)
     api.nvim_create_autocmd(event, vim.tbl_extend('force', { group = group, callback = callback }, extra or {}))
   end
 
-  if cfg.yank_highlight then on('TextYankPost', function() vim.hl.on_yank({ timeout = 180 }) end) end
+  if cfg.yank_highlight then on('TextYankPost', function() vim.hl.hl_op({ timeout = 180 }) end) end
 
   if cfg.restore_cursor then
     on('BufReadPost', function(ev)
-      api.nvim_create_autocmd('BufWinEnter', { once = true, buffer = ev.buf, callback = function()
+      api.nvim_create_autocmd('BufWinEnter', { once = true, buf = ev.buf, callback = function()
         local ft = vim.bo[ev.buf].filetype
         if ft == 'gitcommit' or ft == 'gitrebase' then return end
         local mark = api.nvim_buf_get_mark(ev.buf, '"')

@@ -10,7 +10,7 @@ M.modules = {
   { 'esnip', 'snippets', 'Esnip' }, { 'ecomp', 'completion', 'Ecomp status' }, { 'eqf', 'quickfix', 'copen' },
   { 'eformat', 'format and lint', 'Eformat info' }, { 'esitter', 'treesitter', 'Esitter' }, { 'eterm', 'terminals', 'Eterm' },
   { 'etree', 'file explorer', 'Etree' }, { 'elsp', 'language servers', 'Elsp' }, { 'ebug', 'debugger', 'Ebug' },
-  { 'emd', 'markdown', 'Emd' }, { 'egit', 'git', 'Egit' }, { 'edash', 'dashboard', 'Edash' },
+  { 'emd', 'markdown', 'Emd' }, { 'enote', 'notes and vaults', 'Enote' }, { 'egit', 'git', 'Egit' }, { 'edash', 'dashboard', 'Edash' },
   { 'emarks', 'file marks', 'Emarks' }, { 'etask', 'build and test tasks', 'Etask' }, { 'epick', 'pickers', 'Epick' },
   { 'ekey', 'keymaps', 'Ekey' }, { 'ekeys', 'key and register popup' },
 }

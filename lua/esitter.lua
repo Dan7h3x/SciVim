@@ -777,7 +777,7 @@ function M.review(matches)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modified = false
   U.map('n', 'q', '<cmd>bwipeout!<cr>', { buffer = buf, nowait = true })
-  api.nvim_create_autocmd('BufWriteCmd', { buffer = buf, callback = function()
+  api.nvim_create_autocmd('BufWriteCmd', { buf = buf, callback = function()
     local chosen = {}
     for _, l in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
       local i = tonumber(l:match('^(%d+)│'))
