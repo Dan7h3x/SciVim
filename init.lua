@@ -27,7 +27,6 @@ local function show(cmd)
 		end
 	)
 end
-
 vim.keymap.set({ "n" }, "<F5>", function()
 	exec("vitex.build")
 end, { silent = true, desc = "Build Latex" })

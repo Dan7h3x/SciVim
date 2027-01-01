@@ -9,10 +9,14 @@ local api, uv, fs = vim.api, vim.uv, vim.fs
 local M = {}
 
 local defaults = {
-	vaults = { "~/Desktop/MyNotes", { name = "Void", path = "~/Github/MySite/content" } }, -- { '~/notes', { name = 'work', path = '~/work/wiki', daily = 'journal' } }
+	vaults = {
+		{ name = "MyVoid", path = "~/Github/MySite/content/" },
+		{ name = "Personal", path = "~/Desktop/MyNotes/" },
+	}, -- { '~/notes', { name = 'work', path = '~/work/wiki', daily = 'journal' } }
 	daily = "daily", -- category for daily notes
 	daily_format = "%Y-%m-%d",
 	templates = "templates",
+	attachments = "assets", -- where pasted images go
 	inbox = nil, -- note that quick capture appends to; nil = today's daily note
 	template = "---\ncreated: {{date}}\ntags: []\n---\n\n# {{title}}\n\n{{cursor}}",
 	daily_template = "---\ntags: [daily]\n---\n\n# {{title}}\n\n[[{{yesterday}}]] · [[{{tomorrow}}]]\n\n## Tasks\n\n- [ ] {{cursor}}\n\n## Notes\n\n",
@@ -35,6 +39,8 @@ local defaults = {
 		move = "<leader>vm",
 		template = "<leader>vT",
 		extract = "<leader>ve",
+		paste = "<leader>vp",
+		graph = "<leader>vG",
 		follow = "<CR>",
 		next_link = "]w",
 		prev_link = "[w",
@@ -377,6 +383,52 @@ function M.random()
 	if #notes > 0 then
 		open(notes[math.random(#notes)].path)
 	end
+end
+
+--- Open the link graph in the browser. `:Enote graph 2` keeps to two links around this note.
+function M.graph(depth)
+	local v = vault()
+	if not v then
+		return
+	end
+	local extra = require("enote.extra")
+	local center
+	if depth then
+		local mine, path = here()
+		if mine ~= v or not v.notes[path] then
+			return warn("open a note to graph its surroundings")
+		end
+		center = path
+	end
+	local graph = extra.graph(v, center, tonumber(depth))
+	local dir = vim.fn.stdpath("cache") .. "/enote"
+	vim.fn.mkdir(dir, "p")
+	local file = ("%s/graph-%s.html"):format(dir, v.name:gsub("[^%w%-_]", "_"))
+	vim.fn.writefile(vim.split(extra.html(graph), "\n"), file)
+	local _, err = vim.ui.open(file)
+	M.notify(err and ("graph written to " .. file) or ("graph: %d notes, %d links"):format(#graph.nodes, #graph.links))
+	return file
+end
+
+--- Save the image on the clipboard into the vault and embed it at the cursor.
+function M.paste(name)
+	local v, path = this_note()
+	if not v then
+		return
+	end
+	local base = edit.clean(name or (fs.basename(path):gsub("%.md$", "") .. "-" .. os.date("%Y%m%d%H%M%S")))
+	local folder = edit.clean(v.opts.attachments)
+	if not base or not folder then
+		return warn("invalid image name or attachments folder")
+	end
+	local file, why = require("enote.extra").save_image(v.path .. "/" .. folder, fs.basename(base))
+	if not file then
+		return warn(why)
+	end
+	v:refresh(true)
+	api.nvim_put({ "![[" .. fs.basename(file) .. "]]" }, "c", true, true)
+	M.redraw()
+	return file
 end
 
 -- creating -------------------------------------------------------------------
@@ -842,6 +894,9 @@ local function attach(buf)
 	map("n", k.move, function()
 		M.move()
 	end, "move to category")
+	map("n", k.paste, function()
+		M.paste()
+	end, "paste image")
 	map("n", k.template, function()
 		M.template()
 	end, "insert template")
@@ -915,6 +970,8 @@ local commands = {
 	broken = M.broken,
 	random = M.random,
 	switch = M.switch,
+	graph = M.graph,
+	paste = M.paste,
 }
 
 function M.setup(opts)
@@ -1008,6 +1065,7 @@ function M.setup(opts)
 		{ k.tags, M.tags, "tags" },
 		{ k.tasks, M.tasks, "open tasks" },
 		{ k.categories, M.categories, "categories" },
+		{ k.graph, M.graph, "graph" },
 	}) do
 		U.map("n", m[1], function()
 			m[2]()

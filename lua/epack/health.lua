@@ -21,6 +21,10 @@ function M.check()
   for _, v in ipairs(notes and notes.vaults or {}) do
     if vim.uv.fs_stat(v.path) then h.ok(('%s: %s'):format(v.name, v.path)) else h.warn(v.name .. ': folder not found: ' .. v.path) end
   end
+  if notes and #(notes.vaults or {}) > 0 then
+    local paste = require('enote.extra').clipboard_command()
+    if paste then h.ok('image paste: ' .. paste[1]) else h.info('image paste: needs wl-paste, xclip or pngpaste') end
+  end
   h.start('epack: images')
   local backend = require('epack.image').backend()
   if backend then h.ok('image previews: ' .. backend) else h.info('image previews: needs a kitty-compatible terminal or ueberzugpp') end

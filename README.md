@@ -2,6 +2,48 @@
 
 Eterm, Etree, Elsp, Ebug, Emd, Enote, Edash, Egit, Esitter, Eui, Ecomp, Eqf, Eedit, Ekeys, Eformat, Etheme, Epeek, Esnip, Epick, Eopt, Eauto, Ekey, Emarks and Etask. Pure Lua on Neovim builtins, no plugin dependencies.
 
+## New in 1.3: typing, completion and picking
+
+- **Pairs:** brackets inside strings no longer confuse pairing; `rb""`, `'''`, `<>` after type names, `/* */`,
+  `<!-- -->`, `$$` in TeX, closing ``` fences, and `end` / `fi` / `done` on Enter. Enter between brackets now works
+  in Markdown too. Options: `eedit = { endwise = false, comments = false, generics = {} }`.
+- **Completion:** `<Tab>` steps over a closing bracket or quote; nearest buffer words first; folders end in `/`, dot
+  files appear after a dot, `$VAR/` paths work; recently accepted items are remembered across restarts.
+  Options: `ecomp = { tabout = false, remember = false }`.
+- **Picker:** smart case, `a|b` alternatives, `file:42:7`, PgUp/PgDn, `Alt-w` to insert the word under the cursor,
+  resume returns to the same entry, and faster narrowing on large lists. These apply to the built-in engine, not to
+  the optional `sk` engine.
+
+## New in 1.2
+
+**Available straight away**
+
+- **Worktrees:** `:Egit worktrees` switches between, or creates, git worktrees.
+- **Watch a task:** `<leader>ow` or `:Etask watch` reruns the last task on every save; repeat to stop.
+- **Multiple cursors:** `<leader>cw` at every match of the word or selection, `<leader>cd` at diagnostics,
+  `<leader>cq` at quickfix entries. The statusline counts them; `CTRL-L` clears.
+- **Server status:** `:Elsp status` lists running servers; `r` restart, `s` stop, `l` log.
+- **Format changes:** `:Eformat changed` formats only the blocks that differ from the git index.
+- **Note graph:** `<leader>vG` opens the vault graph in your browser; `:Enote graph 2` keeps to two links around a note.
+- **Paste images:** `<leader>vp` or `:Enote paste [name]` (needs `wl-paste`, `xclip` or `pngpaste`).
+
+**Off until you turn them on**
+
+```lua
+require('epack').setup({
+  etree = { trash = true },            -- d moves to a trash folder, u restores (this Neovim session)
+  eformat = { changed_only = true },   -- format on save touches only your changes
+  emarks = { per_branch = true },      -- each git branch keeps its own marks
+  eterm = { restore = true },          -- shells return when you restore an Edash session
+  ebug = { virtual_text = 'scope' },   -- values beside earlier lines, not just the stopped one
+})
+```
+
+- The trash is `stdpath('data')/etree_trash`. It is not emptied automatically.
+- With `changed_only`, a block of adjacent lines that includes your change is formatted as a whole. Language-server
+  formatting is skipped in this mode, and files git does not track are formatted entirely.
+- Restored shells are fresh shells in the same folders. Terminal commands are never saved or rerun.
+
 ## Install
 
 Unzip to `~/.local/share/nvim/site/pack/local/start/epack`, then in `init.lua`:

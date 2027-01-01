@@ -300,7 +300,14 @@ end
 --- The `cmd` for vim.lsp.start().
 function M.server(vault)
   return function(dispatchers)
-    local closing, id = false, 0
+    local closing, exited, id = false, false, 0
+    -- the client only counts as stopped once on_exit has been called
+    local function exit()
+      closing = true
+      if exited then return end
+      exited = true
+      vim.schedule(function() dispatchers.on_exit(0, 0) end)
+    end
     return {
       request = function(method, params, callback)
         id = id + 1
@@ -320,12 +327,12 @@ function M.server(vault)
         return true, id
       end,
       notify = function(method)
-        if method == 'exit' then closing = true dispatchers.on_exit(0, 0)
+        if method == 'exit' then exit()
         elseif method == 'workspace/didRenameFiles' then did_rename(vault) end
         return true
       end,
       is_closing = function() return closing end,
-      terminate = function() closing = true end,
+      terminate = exit,
     }
   end
 end

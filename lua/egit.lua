@@ -618,6 +618,66 @@ function M.resolve(which)
   api.nvim_buf_set_lines(0, s - 1, e, false, out)
 end
 
+--- { path, branch, head } for every worktree of the repository.
+function M.worktree_list(top)
+  local ok, out = U.run({ 'git', 'worktree', 'list', '--porcelain' }, { cwd = top })
+  local list = {}
+  if not ok then return list end
+  for line in out:gmatch('[^\n]+') do
+    local key, value = line:match('^(%S+)%s*(.*)$')
+    if key == 'worktree' then list[#list + 1] = { path = value }
+    elseif key == 'HEAD' then list[#list].head = value:sub(1, 8)
+    elseif key == 'branch' then list[#list].branch = value:gsub('^refs/heads/', '') end
+  end
+  return list
+end
+
+--- Work in another worktree: change this tab's directory and reopen the same file there.
+function M.worktree_switch(top, path)
+  local file = api.nvim_buf_get_name(0)
+  vim.cmd.tcd(vim.fn.fnameescape(path))
+  if vim.startswith(file, top .. '/') then
+    local same = path .. file:sub(#top + 1)
+    if uv.fs_stat(same) then vim.cmd.edit(vim.fn.fnameescape(same)) end
+  end
+  notify('worktree: ' .. path)
+end
+
+--- Check `branch` out in a folder next to the repository, creating the branch if needed.
+function M.worktree_add(top, branch)
+  local main = M.worktree_list(top)[1]
+  if not main then return end
+  local path = main.path .. '-' .. branch:gsub('[/\\]', '-')
+  local exists = U.run({ 'git', 'rev-parse', '--verify', '--quiet', 'refs/heads/' .. branch }, { cwd = top })
+  local cmd = exists and { 'git', 'worktree', 'add', path, branch } or { 'git', 'worktree', 'add', '-b', branch, path }
+  local ok, _, err = U.run(cmd, { cwd = top, timeout = 60000 })
+  if not ok then return notify(vim.trim(err), 4) end
+  return path
+end
+
+function M.worktrees()
+  local top = repo()
+  if not top then return end
+  local list = M.worktree_list(top)
+  list[#list + 1] = { new = true }
+  vim.ui.select(list, { prompt = 'Worktrees', format_item = function(w)
+    if w.new then return '+ new worktree…' end
+    return ('%s %-24s %s'):format(w.path == top and '●' or '○', w.branch or w.head or '?', vim.fn.fnamemodify(w.path, ':~'))
+  end }, function(w)
+    if not w then return end
+    if w.new then
+      return vim.schedule(function()
+        vim.ui.input({ prompt = 'Branch: ' }, function(branch)
+          if not branch or vim.trim(branch) == '' then return end
+          local path = M.worktree_add(top, vim.trim(branch))
+          if path then M.worktree_switch(top, path) end
+        end)
+      end)
+    end
+    if w.path ~= top then M.worktree_switch(top, w.path) end
+  end)
+end
+
 function M.setup(opts)
   cfg = vim.tbl_deep_extend('force', vim.deepcopy(defaults), opts or {})
   blame_on = cfg.blame_line
@@ -643,7 +703,7 @@ function M.setup(opts)
   local subs = {
     status = M.status, commit = function() M.commit(false) end, amend = function() M.commit(true) end,
     log = function() M.log() end, filelog = function() M.log(true) end, blame = M.blame, diff = function() M.diff() end,
-    diffhead = function() M.diff('HEAD') end, branches = M.branches,
+    diffhead = function() M.diff('HEAD') end, branches = M.branches, worktrees = M.worktrees,
     ours = function() M.resolve('ours') end, theirs = function() M.resolve('theirs') end,
     both = function() M.resolve('both') end,
   }

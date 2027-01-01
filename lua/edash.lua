@@ -14,8 +14,8 @@ local defaults = {
 		"██║ ╚████║ ╚████╔╝ ██║██║ ╚═╝ ██║",
 		"╚═╝  ╚═══╝  ╚═══╝  ╚═╝╚═╝     ╚═╝",
 	},
-	recent = 5,
-	projects = 5,
+	recent = 4,
+	projects = 3,
 	session = true, -- save a session per directory on exit
 	project_markers = { ".git", "package.json", "Cargo.toml", "go.mod", "pyproject.toml", "Makefile" },
 	keys = { open = "<leader>h" },
@@ -101,48 +101,6 @@ local function projects(recent)
 end
 
 -- files -------------------------------------------------------------------
-local cache
-local function list_files()
-	if cache then
-		return cache
-	end
-	local ok, out = false, ""
-	if vim.fn.executable("git") == 1 then
-		ok, out = U.run({ "git", "ls-files", "-co", "--exclude-standard" })
-	end
-	if (not ok or out == "") and vim.fn.executable("rg") == 1 then
-		ok, out = U.run({ "rg", "--files", "--hidden", "-g", "!.git" })
-	end
-	if ok and out ~= "" then
-		cache = vim.split(out, "\n", { trimempty = true })
-	else
-		cache = {}
-		for name, type in
-			fs.dir(U.cwd(), {
-				depth = 6,
-				skip = function(d)
-					return not (d:match("^%.") or vim.list_contains(U.ignore, fs.basename(d)))
-				end,
-			})
-		do
-			if type == "file" then
-				cache[#cache + 1] = name
-			end
-			if #cache >= 20000 then
-				break
-			end
-		end
-	end
-	return cache
-end
-
-function M.findfunc(arg)
-	local files = list_files()
-	if arg == "" then
-		return files
-	end
-	return vim.fn.matchfuzzy(files, arg)
-end
 
 function M.find()
 	if package.loaded.epick then
@@ -201,6 +159,7 @@ function M.restore_session()
 		return U.notify("no session for this directory", nil, "Edash")
 	end
 	vim.cmd("silent! source " .. vim.fn.fnameescape(file))
+	api.nvim_exec_autocmds("User", { pattern = "EpackSessionRestored", modeline = false })
 end
 
 -- screen ------------------------------------------------------------------
@@ -210,7 +169,6 @@ end
 
 local function open_project(dir)
 	vim.cmd.cd(vim.fn.fnameescape(dir))
-	cache = nil
 	local ok, etree = pcall(require, "etree")
 	if ok then
 		vim.cmd.enew()
@@ -238,7 +196,7 @@ local function shortcuts()
 			"Config",
 			function()
 				vim.cmd("silent cd " .. vim.fn.stdpath("config"))
-				vim.notify("Changed to Config", vim.log.levels.INFO)
+				vim.notify("Changed to Config", vim.log.levels.INFO, { title = "Evim" })
 			end,
 		},
 		{

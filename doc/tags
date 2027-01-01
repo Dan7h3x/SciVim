@@ -37,6 +37,8 @@ epack-language	epack.txt	/*epack-language*
 epack-lisps	epack.txt	/*epack-lisps*
 epack-look	epack.txt	/*epack-look*
 epack-more	epack.txt	/*epack-more*
+epack-new	epack.txt	/*epack-new*
+epack-new-1.3	epack.txt	/*epack-new-1.3*
 epack-performance	epack.txt	/*epack-performance*
 epack-popups	epack.txt	/*epack-popups*
 epack-popups-2	epack.txt	/*epack-popups-2*

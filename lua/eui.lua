@@ -10,7 +10,7 @@ local defaults = {
 		style = "block", -- 'round' | 'slant' | 'block' | 'plain'
 		global = true,
 		left = { "mode", "git", "file", "diagnostics", "context" },
-		right = { "recording", "search", "selection", "progress", "lsp", "filetype", "position" },
+		right = { "cursors", "recording", "search", "selection", "progress", "lsp", "filetype", "position" },
 		components = {}, -- name = function() return 'text', 'HighlightGroup' end
 	},
 	-- filetypes (of the focused window) that get no bars
@@ -415,6 +415,15 @@ local function segment(text, hl, raw)
 	end
 	local sep = separators[style]
 	return ("%%#%sSep#%s%%#%s# %s %%#%sSep#%s%%#StatusLine#"):format(hl, sep[1], hl, text, hl, sep[2])
+end
+
+--- Number of cursors while multicursor editing; empty otherwise.
+function C.cursors()
+	local ns = api.nvim_get_namespaces()["nvim.multicursor"]
+	local n = ns and #api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) or 0
+	if n > 0 then
+		return (n + 1) .. " cursors", "EuiModeVISUAL"
+	end
 end
 
 function M.statusline()
